@@ -4,11 +4,6 @@ using WebApplaudDeveloper.Models;
 namespace WebApplaudDeveloper
 {
 
-	internal record InitFoldersModel
-	{
-		public string BasePath { get; init; } = "";
-	}
-
 	public static class ConsoleCommandsHandler
 	{
 
@@ -28,23 +23,20 @@ namespace WebApplaudDeveloper
 							GlobalConfig.SetupPath(parameters.AppsPath);
 							GlobalConfig.SetupDataPath(parameters.DataPath);
 
-
-
-							Console.ForegroundColor = ConsoleColor.Green;
-							Console.WriteLine("User profile successfully created!");
-							Console.ResetColor();
+							if (GlobalConfig.IsCorrectPaths()) {
+								GlobalLogger.Success("Paths is correct");
+							} else {
+								GlobalLogger.Error("Paths is not correct!");
+							}
 						},
-						"Create new user profile",
+						"Run Developer Mode",
 						[
-							FlowCommandParameter.CreateRequired("fn", "firstname", "User First name"),
-							FlowCommandParameter.CreateRequired("ln", "lastname", "User Last name"),
-							FlowCommandParameter.CreateRequired("lg", "login", "User login"),
-							FlowCommandParameter.CreateRequired("ps", "password", "User password"),
-							FlowCommandParameter.Create("rl", "role", "User role"),
+							FlowCommandParameter.CreateRequired("ap", "appspath", "Application Path"),
+							FlowCommandParameter.CreateRequired("dp", "datapath", "Data Path")
 						]
 					)
 					.RunCommandAsync();
-				return result.CommandHandled || result.Failed;
+				return !result.CommandHandled || result.Failed;
 			}
 
 			return false;

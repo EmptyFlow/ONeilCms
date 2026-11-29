@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
+using WebApplaudDeveloper.Models;
 
 namespace WebApplaudDeveloper.ApplicationApis {
 
@@ -9,9 +10,9 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 		internal static AppApisInternal? m_internal;
 
-		internal static async Task Initialize(WebApplication app) {
+		internal static async Task Initialize(WebApplication app, int port) {
 			m_internal = new AppApisInternal();
-			await m_internal.Initialize(GlobalConfig.Path, app);
+			await m_internal.Initialize(GlobalConfig.Path, app, port);
 		}
 
 		internal static void RegisterRoutes(WebApplication app, bool maskRoutes = false) {
@@ -76,7 +77,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 		internal List<AppModel> m_apps = [];
 
-		internal readonly Dictionary<string ,string> m_appsSettings = new Dictionary<string, string>();
+		internal readonly Dictionary<string, string> m_appsSettings = new Dictionary<string, string>();
 
 		internal string m_defaultAppId = "";
 
@@ -89,7 +90,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 		public string DefaultAppId => m_defaultAppId;
 
-		internal async Task Initialize(string globalPath, IEndpointRouteBuilder app) {
+		internal async Task Initialize(string globalPath, IEndpointRouteBuilder app, int port) {
 			if (globalPath is null) throw new ArgumentNullException(nameof(globalPath));
 			if (app is null) throw new ArgumentNullException(nameof(app));
 
@@ -108,11 +109,17 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 				var appmodel = new AppModel {
 					Id = manifestModel.Id,
-					LocalId = Guid.NewGuid().ToString().Replace("-", ""),
+					LocalId = manifestModel.Id,
 					Titles = manifestModel.Titles.ToDictionary(a => a.Key, a => a.Value),
 					Developers = manifestModel.Developers.ToArray(),
 					Factors = manifestModel.Factors.ToArray(),
-					DownloadUrl = manifestModel.DownloadUrl,
+					DownloadUrls = manifestModel.DownloadUrls
+						.Select(
+							a => new AppModelDownload {
+								Type = a.Type,
+								Url = a.Url
+							}
+						),
 					ManifestUrl = manifestModel.ManifestUrl,
 					StartupPage = manifestModel.StartupPage,
 					Icon = manifestModel.Icon,
@@ -140,6 +147,14 @@ namespace WebApplaudDeveloper.ApplicationApis {
 					});
 				}
 			}
+
+			GlobalLogger.NewLine();
+			GlobalLogger.Information("Registered applications:");
+			foreach (var webApp in m_apps) {
+				GlobalLogger.Success(webApp.Titles.FirstOrDefault().Value);
+				GlobalLogger.Information($"http://localhost:{port}/{webApp.LocalId}/{webApp.StartupPage}");
+			}
+			GlobalLogger.NewLine();
 		}
 
 	}

@@ -5,17 +5,10 @@ using WebApplaudDeveloper.ApplicationApis;
 Version? version = Assembly.GetEntryAssembly()?.GetName().Version;
 string? fileVersion = version is not null ? $"{version.Major}.{version.Minor}.{version.Build}" : "";
 
-// if required we handle commands from Command line interface
-//if (await ConsoleCommandsHandler.Handle(fileVersion)) return;
+if (await ConsoleCommandsHandler.Handle(fileVersion)) return;
+if (!GlobalConfig.IsCorrectPaths()) return;
 
-GlobalConfig.SetupPath("C:/work/Repositories/AppsFolder");
-
-// if not we run web server
-Console.WriteLine("WebApplaudDeveloper version " + fileVersion);
-Console.WriteLine("(c) 2026 Roman Vladimirov. All rights reserved.\n");
-
-
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder([]);
 
 builder.Services.ConfigureHttpJsonOptions(options => {
 	options.SerializerOptions.TypeInfoResolverChain.Insert(0, AppJsonSerializerContext.Default);
@@ -30,7 +23,11 @@ if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
 app.UseResponseCaching();
 app.UseRouting();
 
-FolderApi.RegisterRoutes(app, []);
+app.Urls.Add("http://localhost:8181");
+
+await AppApis.Initialize(app, 8181);
+
+FolderApi.RegisterRoutes(app, [GlobalConfig.DataPath]);
 AppApis.RegisterRoutes(app);
 
 app.Run();

@@ -3,6 +3,16 @@
 namespace WebApplaud.Models
 {
 
+	internal record AppManifestModelDownload {
+
+		[JsonPropertyName("type")]
+		public string Type { get; set; } = "";
+
+		[JsonPropertyName("url")]
+		public string Url { get; set; } = "";
+
+	}
+
 	internal record AppManifestModel
 	{
 
@@ -15,8 +25,8 @@ namespace WebApplaud.Models
 		[JsonPropertyName("manifestUrl")]
 		public string ManifestUrl { get; init; } = "";
 
-		[JsonPropertyName("downloadUrl")]
-		public string DownloadUrl { get; init; } = "";
+		[JsonPropertyName("downloadUrls")]
+		public IEnumerable<AppManifestModelDownload> DownloadUrls { get; init; } = Enumerable.Empty<AppManifestModelDownload>();
 
 		[JsonPropertyName("factors")]
 		public IEnumerable<string> Factors { get; init; } = Enumerable.Empty<string>();
