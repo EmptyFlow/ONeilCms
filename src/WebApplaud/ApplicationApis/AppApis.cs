@@ -145,7 +145,14 @@ namespace WebApplaud.ApplicationApis {
 					Titles = manifestModel.Titles.ToDictionary(a => a.Key, a => a.Value),
 					Developers = manifestModel.Developers.ToArray(),
 					Factors = manifestModel.Factors.ToArray(),
-					DownloadUrl = manifestModel.DownloadUrl,
+					DownloadUrls = manifestModel.DownloadUrls
+						.Select(
+							a => new AppModelDownload {
+								Type = a.Type,
+								Url = a.Url,
+							}
+						)
+						.ToList(),
 					ManifestUrl = manifestModel.ManifestUrl,
 					StartupPage = manifestModel.StartupPage,
 					Icon = manifestModel.Icon,
@@ -188,7 +195,7 @@ namespace WebApplaud.ApplicationApis {
 			if (m_apps.Any() && (string.IsNullOrEmpty(defautlApp) || !m_apps.Any(a => a.Id == defautlApp))) {
 				m_defaultAppId = m_apps.First().Id;
 			}
-			
+
 			m_defaultAppId = defautlApp;
 		}
 

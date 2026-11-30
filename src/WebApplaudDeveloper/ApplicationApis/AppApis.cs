@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.FileProviders;
+using System.Reflection;
 using System.Text.Json;
 using WebApplaudDeveloper.Models;
 
@@ -20,7 +22,6 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 			app.MapGet("apps", (HttpContext httpContext) => {
 				var apps = m_internal.Apps
-					.Where(a => a.Id != m_internal.DefaultAppId)
 					.Select(a => new AppDrawerModel { Title = a.Titles.FirstOrDefault().Value ?? "", Identifier = a.Id, Icon = a.Icon })
 					.ToList();
 				return Results.Json(apps, AppJsonSerializerContext.Default);
@@ -33,15 +34,13 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				return Results.Content($"/{needOpenApp.LocalId}/{needOpenApp.StartupPage}", contentType: "text/plain");
 			});
 			app.MapPost("opendrawer", (HttpContext httpContext) => {
-				var defaultApp = m_internal.Apps.FirstOrDefault(a => a.Id == m_internal.DefaultAppId);
+				var defaultApp = m_internal.Apps.FirstOrDefault();
 				if (defaultApp is null) return Results.BadRequest();
 
 				return Results.Content($"/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
 			});
 			app.MapPost("closeapp", (HttpContext httpContext) => {
-				//TODO: remove app resources
-
-				var defaultApp = m_internal.Apps.FirstOrDefault(a => a.Id == m_internal.DefaultAppId);
+				var defaultApp = m_internal.Apps.FirstOrDefault();
 				if (defaultApp is null) return Results.BadRequest();
 
 				return Results.Content($"/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
@@ -66,7 +65,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			return app.Id;
 		}
 
-		internal static AppModel? GetDrawerApp() => m_internal?.Apps.FirstOrDefault(a => a.Id == m_internal.DefaultAppId);
+		internal static AppModel? GetDrawerApp() => m_internal?.Apps.FirstOrDefault();
 
 	}
 
@@ -79,8 +78,6 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 		internal readonly Dictionary<string, string> m_appsSettings = new Dictionary<string, string>();
 
-		internal string m_defaultAppId = "";
-
 		internal AppApisInternal() {
 		}
 
@@ -88,20 +85,31 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 		public IEnumerable<AppModel> Apps => m_apps;
 
-		public string DefaultAppId => m_defaultAppId;
-
-		internal async Task Initialize(string globalPath, IEndpointRouteBuilder app, int port) {
+		internal async Task Initialize(string globalPath, WebApplication app, int port) {
 			if (globalPath is null) throw new ArgumentNullException(nameof(globalPath));
 			if (app is null) throw new ArgumentNullException(nameof(app));
 
 			m_appFolder = globalPath;
 			var applicationFolders = new DirectoryInfo(m_appFolder).GetDirectories();
+			var assembly = Assembly.GetExecutingAssembly();
+			var defaultNamespace = assembly.GetName().Name ?? "";
+			var stream = assembly.GetManifestResourceStream($"{defaultNamespace}.Files.webapps.js");
+			if (stream == null) throw new ArgumentException("WebApps template not found!");
+
+			using var ms = new MemoryStream();
+			stream.CopyTo(ms);
+
+			var appApiTemplate = ms.ToArray();
 
 			foreach (var application in applicationFolders) {
 				var appName = application.Name;
 
 				var manifestPath = Path.Combine(m_appFolder, appName, "webapp.json");
 				if (!File.Exists(manifestPath)) continue;
+
+				var appApi = Path.Combine(m_appFolder, appName, "appapi.js");
+				if (File.Exists(appApi)) File.Delete(appApi);
+				await File.WriteAllBytesAsync(appApi, appApiTemplate);
 
 				var manifestJson = File.ReadAllText(manifestPath);
 				var manifestModel = JsonSerializer.Deserialize(manifestJson, AppJsonSerializerContext.Default.AppManifestModel);
@@ -126,33 +134,17 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				};
 				m_apps.Add(appmodel);
 
-				var basePath = $"{appmodel.LocalId}/";
-
-				foreach (var file in application.EnumerateFiles()) {
-					var directory = file.DirectoryName ?? "";
-					var appLocalId = appmodel.LocalId;
-					var localFolder = directory.Replace(application.FullName, "").Replace("\\", "/");
-					if (localFolder.Length > 0) {
-						if (localFolder.First() == '/') localFolder = localFolder.Substring(1);
-						if (localFolder.Last() != '/') localFolder = localFolder + '/';
-					}
-					var mimeType = FolderInitiator.GetMimeTypeForFileExtension(file.Extension);
-					var isHtml = mimeType.ToLowerInvariant() == "text/html";
-					var downloadName = !isHtml ? file.Name : null;
-					var lastModified = file.LastWriteTimeUtc;
-					var fullName = file.FullName;
-					app.MapGet($"{basePath}{localFolder}{file.Name}", (HttpContext httpContext) => {
-						var stream = File.OpenRead(fullName);
-						return Results.File(stream, contentType: mimeType, fileDownloadName: downloadName, enableRangeProcessing: true, lastModified: lastModified);
-					});
-				}
+				app.UseStaticFiles(new StaticFileOptions {
+					FileProvider = new PhysicalFileProvider(application.FullName),
+					RequestPath = $"/applications/{appmodel.LocalId}"
+				});
 			}
 
 			GlobalLogger.NewLine();
 			GlobalLogger.Information("Registered applications:");
 			foreach (var webApp in m_apps) {
 				GlobalLogger.Success(webApp.Titles.FirstOrDefault().Value);
-				GlobalLogger.Information($"http://localhost:{port}/{webApp.LocalId}/{webApp.StartupPage}");
+				GlobalLogger.Information($"http://localhost:{port}/applications/{webApp.LocalId}/{webApp.StartupPage}");
 			}
 			GlobalLogger.NewLine();
 		}

@@ -1,0 +1,84 @@
+﻿function init() {
+	const appApiInstance = {
+		//Common
+		getApiVersion: function () {
+			return '1.0';
+		},
+		isSupportApi: function (api) {
+			switch (api) {
+				case 'share': return Promise.resolve(true);
+				/*case 'webmail': return Promise.resolve(true);
+				case 'keyvaluedb': return Promise.resolve(true);
+				case 'room': return Promise.resolve(true);*/
+				case 'filesystem': return Promise.resolve(true);
+				default: return Promise.resolve(false);
+			}
+		},
+		isSupportFeatures: function (feature) {
+			return Promise.resolve(false);
+		},
+		//Apps
+		getApps: async function () {
+			const response = await fetch('/apps');
+			return await response.json();
+		},
+		openApp: async function (appId) {
+			const response = await fetch('/openapp', { method: 'POST', body: JSON.stringify(appId), headers: { "Content-Type": "application/json" } });
+			const redirectUrl = await response.text();
+			if (redirectUrl) window.location = redirectUrl;
+		},
+		openDrawer: async function () {
+			const response = await fetch('/opendrawer', { method: 'POST', body: JSON.stringify(appId), });
+			const redirectUrl = await response.text();
+			if (redirectUrl) window.location = redirectUrl;
+		},
+		closeApp: async function () {
+			const response = await fetch('/closeapp');
+			return await response.json();
+		},
+		//FileSystem
+		getFolderRoots: async function () {
+			const response = await fetch(`folderroots`);
+			return await response.json();
+		},
+		getFolderItems: async function (rootId, id) {
+			const response = await fetch(`folderitems?rootid=${rootId}&id=${id}`);
+			return await response.json();
+		},
+		getFileUrl: function (id) {
+			return Promise.resolve(`/file?id=${id}`);
+		},
+		setTextFileContent: async function (rootid, id, content) {
+			const response = await fetch(`settextcontext?rootid=${rootid}&id=${id}`, {
+				method: 'POST',
+				body: content
+			});
+			return await response.json();
+		},
+		setBinaryFileContent: function (id, content) {
+		},
+		createFile(rootId, folderId, name) {
+
+		},
+		//Share
+		runShareData: function (shareType, content, attachmentFiles) {
+
+		},
+		getShareData: function (id) {
+			return ``;
+		},
+		//KeyValue Database
+		setKeyValue: function (key, value) {
+			return ``;
+		},
+		removeKeyValue: function (key) {
+			return ``;
+		},
+		getKeyValue: function (key) {
+			return ``;
+		}
+	}
+
+	window.webAppApi = appApiInstance;
+}
+init();

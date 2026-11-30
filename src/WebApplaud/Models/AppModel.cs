@@ -1,6 +1,14 @@
 ﻿namespace WebApplaud.Models
 {
 
+	public record AppModelDownload {
+
+		public string Type { get; set; } = "";
+
+		public string Url { get; set; } = "";
+
+	}
+
 	public class AppModel
 	{
 
@@ -13,6 +21,8 @@
 		public string ManifestUrl { get; set; } = "";
 
 		public string DownloadUrl { get; set; } = "";
+
+		public IEnumerable<AppModelDownload> DownloadUrls { get; init; } = Enumerable.Empty<AppModelDownload>();
 
 		public string StartupPage { get; set; } = "";
 
