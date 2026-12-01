@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.FileProviders;
+using System.Collections.Concurrent;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using WebApplaudDeveloper.Models;
 
@@ -31,19 +33,43 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var needOpenApp = m_internal.Apps.FirstOrDefault(a => a.Id == app);
 				if (needOpenApp is null) return Results.NotFound();
 
-				return Results.Content($"/{needOpenApp.LocalId}/{needOpenApp.StartupPage}", contentType: "text/plain");
+				return Results.Content($"/applications/{needOpenApp.LocalId}/{needOpenApp.StartupPage}", contentType: "text/plain");
 			});
 			app.MapPost("opendrawer", (HttpContext httpContext) => {
 				var defaultApp = m_internal.Apps.FirstOrDefault();
 				if (defaultApp is null) return Results.BadRequest();
 
-				return Results.Content($"/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
+				return Results.Content($"/applications/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
 			});
 			app.MapPost("closeapp", (HttpContext httpContext) => {
 				var defaultApp = m_internal.Apps.FirstOrDefault();
 				if (defaultApp is null) return Results.BadRequest();
 
-				return Results.Content($"/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
+				return Results.Content($"/applications/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
+			});
+
+			//Key value routes
+			app.MapGet("getkeyvalue", (HttpContext httpContext, [FromQuery] string key, [FromQuery] string appId) => {
+				return Results.Json(m_internal.GetKeyValue(key, appId), AppJsonSerializerContext.Default);
+			});
+			app.MapPost("setkeyvalue", (HttpContext httpContext, [FromQuery] string key, [FromQuery] string appId, [FromBody] string value) => {
+				try {
+					m_internal.SetKeyValue(key, appId, value);
+					return Results.Json(true, AppJsonSerializerContext.Default);
+				}
+				catch (Exception exception) {
+					GlobalLogger.Error(exception.Message);
+					return Results.Json(false, AppJsonSerializerContext.Default);
+				}
+			});
+			app.MapDelete("removekeyvalue", (HttpContext httpContext, [FromQuery] string key, [FromQuery] string appId) => {
+				try {
+					return Results.Json(m_internal.DeleteKeyValue(key, appId), AppJsonSerializerContext.Default);
+				}
+				catch (Exception exception) {
+					GlobalLogger.Error(exception.Message);
+					return Results.Json(false, AppJsonSerializerContext.Default);
+				}
 			});
 		}
 
@@ -76,7 +102,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 		internal List<AppModel> m_apps = [];
 
-		internal readonly Dictionary<string, string> m_appsSettings = new Dictionary<string, string>();
+		internal readonly ConcurrentDictionary<string, Dictionary<string, string>> m_appsSettings = new ConcurrentDictionary<string, Dictionary<string, string>>();
 
 		internal AppApisInternal() {
 		}
@@ -99,7 +125,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			using var ms = new MemoryStream();
 			stream.CopyTo(ms);
 
-			var appApiTemplate = ms.ToArray();
+			var appApiTemplate = Encoding.UTF8.GetString(ms.ToArray());
 
 			foreach (var application in applicationFolders) {
 				var appName = application.Name;
@@ -107,13 +133,14 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var manifestPath = Path.Combine(m_appFolder, appName, "webapp.json");
 				if (!File.Exists(manifestPath)) continue;
 
-				var appApi = Path.Combine(m_appFolder, appName, "appapi.js");
-				if (File.Exists(appApi)) File.Delete(appApi);
-				await File.WriteAllBytesAsync(appApi, appApiTemplate);
 
 				var manifestJson = File.ReadAllText(manifestPath);
 				var manifestModel = JsonSerializer.Deserialize(manifestJson, AppJsonSerializerContext.Default.AppManifestModel);
 				if (manifestModel is null) continue;
+
+				var appApi = Path.Combine(m_appFolder, appName, "appapi.js");
+				if (File.Exists(appApi)) File.Delete(appApi);
+				await File.WriteAllTextAsync(appApi, appApiTemplate.Replace("const appIdentifier = '';", $"const appIdentifier = '{manifestModel.Id}';"));
 
 				var appmodel = new AppModel {
 					Id = manifestModel.Id,
@@ -147,6 +174,34 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				GlobalLogger.Information($"http://localhost:{port}/applications/{webApp.LocalId}/{webApp.StartupPage}");
 			}
 			GlobalLogger.NewLine();
+		}
+
+		internal string GetKeyValue(string key, string appId) {
+			if (m_appsSettings.TryGetValue(appId, out var value)) {
+				if (value.TryGetValue(key, out var item)) {
+					return item;
+				}
+			}
+
+			return "";
+		}
+
+		internal void SetKeyValue(string key, string appId, string value) {
+			if (!m_appsSettings.ContainsKey(appId)) m_appsSettings.TryAdd(appId, new Dictionary<string, string>());
+
+			if (m_appsSettings.TryGetValue(appId, out var keyValue)) {
+				keyValue[key] = value;
+			}
+		}
+
+		internal bool DeleteKeyValue(string key, string appId) {
+			if (!m_appsSettings.ContainsKey(appId)) return true;
+
+			if (m_appsSettings.TryGetValue(appId, out var keyValue)) {
+				return keyValue.Remove(key);
+			}
+
+			return true;
 		}
 
 	}

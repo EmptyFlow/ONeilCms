@@ -1,4 +1,6 @@
 ﻿function init() {
+	const appIdentifier = '';
+
 	const appApiInstance = {
 		//Common
 		getApiVersion: function () {
@@ -32,8 +34,8 @@
 			const redirectUrl = await response.text();
 			if (redirectUrl) window.location = redirectUrl;
 		},
-		closeApp: async function () {
-			const response = await fetch('/closeapp');
+		closeApp: async function (appId) {
+			const response = await fetch('/closeapp', { method: 'POST', body: JSON.stringify(appId || appIdentifier), headers: { "Content-Type": "application/json" } });
 			return await response.json();
 		},
 		//FileSystem
@@ -68,14 +70,21 @@
 			return ``;
 		},
 		//KeyValue Database
-		setKeyValue: function (key, value) {
-			return ``;
+		setKeyValue: async function (key, value, appId) {
+			const response = await fetch(`/setkeyvalue?key=${key}&appid=${appId || appIdentifier}`, {
+				method: 'POST',
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(value)
+			});
+			return await response.json();
 		},
-		removeKeyValue: function (key) {
-			return ``;
+		removeKeyValue: async function (key, appId) {
+			const response = await fetch(`/removekeyvalue?key=${key}&appid=${appId || appIdentifier}`, {method: 'DELETE'});
+			return await response.json();
 		},
-		getKeyValue: function (key) {
-			return ``;
+		getKeyValue: async function (key, appId) {
+			const response = await fetch(`/getkeyvalue?key=${key}&appid=${appId || appIdentifier}`);
+			return await response.json();
 		}
 	}
 
