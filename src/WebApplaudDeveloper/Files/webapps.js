@@ -35,7 +35,7 @@
 			if (redirectUrl) window.location = redirectUrl;
 		},
 		closeApp: async function (appId) {
-			const response = await fetch('/closeapp', { method: 'POST', body: JSON.stringify(appId || appIdentifier), headers: { "Content-Type": "application/json" } });
+			const response = await fetch('/closeapp?appid=' + appId, { method: 'POST', body: JSON.stringify(appId || appIdentifier), headers: { "Content-Type": "application/json" } });
 			return await response.json();
 		},
 		//FileSystem

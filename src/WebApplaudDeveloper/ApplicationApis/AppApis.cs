@@ -41,9 +41,11 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 				return Results.Content($"/applications/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
 			});
-			app.MapPost("closeapp", (HttpContext httpContext) => {
+			app.MapPost("closeapp", (HttpContext httpContext, string appId) => {
 				var defaultApp = m_internal.Apps.FirstOrDefault();
 				if (defaultApp is null) return Results.BadRequest();
+
+				m_internal.CloseApp(appId);
 
 				return Results.Content($"/applications/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
 			});
@@ -102,7 +104,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 		internal List<AppModel> m_apps = [];
 
-		internal readonly ConcurrentDictionary<string, Dictionary<string, string>> m_appsSettings = new ConcurrentDictionary<string, Dictionary<string, string>>();
+		internal readonly ConcurrentDictionary<string, DeveloperApplicationContext> m_appsContexts = new ConcurrentDictionary<string, DeveloperApplicationContext>();
 
 		internal AppApisInternal() {
 		}
@@ -176,9 +178,18 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			GlobalLogger.NewLine();
 		}
 
+		internal void LazyLoadKeyValue(string appId) {
+			if (!m_appsContexts.ContainsKey(appId)) {
+				m_appsContexts[appId] = new DeveloperApplicationContext();
+				//TODO: read from disk saved data
+			}
+		}
+
 		internal string GetKeyValue(string key, string appId) {
-			if (m_appsSettings.TryGetValue(appId, out var value)) {
-				if (value.TryGetValue(key, out var item)) {
+			LazyLoadKeyValue(appId);
+
+			if (m_appsContexts.TryGetValue(appId, out var context)) {
+				if (context.KeyValue.TryGetValue(key, out var item)) {
 					return item;
 				}
 			}
@@ -187,21 +198,27 @@ namespace WebApplaudDeveloper.ApplicationApis {
 		}
 
 		internal void SetKeyValue(string key, string appId, string value) {
-			if (!m_appsSettings.ContainsKey(appId)) m_appsSettings.TryAdd(appId, new Dictionary<string, string>());
+			LazyLoadKeyValue(appId);
 
-			if (m_appsSettings.TryGetValue(appId, out var keyValue)) {
-				keyValue[key] = value;
+			if (m_appsContexts.TryGetValue(appId, out var context)) {
+				context.KeyValue[key] = value;
 			}
 		}
 
 		internal bool DeleteKeyValue(string key, string appId) {
-			if (!m_appsSettings.ContainsKey(appId)) return true;
+			LazyLoadKeyValue(appId);
 
-			if (m_appsSettings.TryGetValue(appId, out var keyValue)) {
-				return keyValue.Remove(key);
+			if (m_appsContexts.TryGetValue(appId, out var context)) {
+				return context.KeyValue.Remove(key);
 			}
 
 			return true;
+		}
+
+		internal void CloseApp(string appId) {
+			if (m_appsContexts.ContainsKey(appId)) {
+				m_appsContexts.Remove(appId, out _);
+			 }
 		}
 
 	}
