@@ -19,6 +19,8 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			await m_internal.Initialize(GlobalConfig.Path, app, port);
 		}
 
+		internal static string ApplicationUrl(AppModel application) => $"/applications/{application.LocalId}/{application.StartupPage}";
+
 		internal static void RegisterRoutes(WebApplication app, bool maskRoutes = false) {
 			if (m_internal is null) return;
 
@@ -33,13 +35,13 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var needOpenApp = m_internal.Apps.FirstOrDefault(a => a.Id == app);
 				if (needOpenApp is null) return Results.NotFound();
 
-				return Results.Content($"/applications/{needOpenApp.LocalId}/{needOpenApp.StartupPage}", contentType: "text/plain");
+				return Results.Content(ApplicationUrl(needOpenApp), contentType: "text/plain");
 			});
 			app.MapPost("opendrawer", (HttpContext httpContext) => {
 				var defaultApp = m_internal.Apps.FirstOrDefault();
 				if (defaultApp is null) return Results.BadRequest();
 
-				return Results.Content($"/applications/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
+				return Results.Content(ApplicationUrl(defaultApp), contentType: "text/plain");
 			});
 			app.MapPost("closeapp", (HttpContext httpContext, string appId) => {
 				var defaultApp = m_internal.Apps.FirstOrDefault();
@@ -47,7 +49,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 				m_internal.CloseApp(appId);
 
-				return Results.Content($"/applications/{defaultApp.LocalId}/{defaultApp.StartupPage}", contentType: "text/plain");
+				return Results.Content(ApplicationUrl(defaultApp), contentType: "text/plain");
 			});
 
 			//Key value routes
@@ -67,6 +69,29 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			app.MapDelete("removekeyvalue", (HttpContext httpContext, [FromQuery] string key, [FromQuery] string appId) => {
 				try {
 					return Results.Json(m_internal.DeleteKeyValue(key, appId), AppJsonSerializerContext.Default);
+				}
+				catch (Exception exception) {
+					GlobalLogger.Error(exception.Message);
+					return Results.Json(false, AppJsonSerializerContext.Default);
+				}
+			});
+			app.MapPost("runsharedata", (HttpContext httpContext, [FromBody] ShareModel model) => {
+				try {
+					var needOpenApp = m_internal.Apps.FirstOrDefault(a => a.ShareTypes.Any(b => b == model.ShareType));
+					if (needOpenApp is null) return Results.NotFound();
+
+					var id = m_internal.AddShareData(model.ShareType, model.Content, model.Attachments, needOpenApp.Id);
+
+					return Results.Content(ApplicationUrl(needOpenApp) + "?shareid=" + id, contentType: "text/plain");
+				}
+				catch (Exception exception) {
+					GlobalLogger.Error(exception.Message);
+					return Results.InternalServerError();
+				}
+			});
+			app.MapDelete("getsharedata", (HttpContext httpContext, [FromQuery] string id, [FromQuery] string appId) => {
+				try {
+					return Results.Json(m_internal.GetShareData(id, appId), AppJsonSerializerContext.Default);
 				}
 				catch (Exception exception) {
 					GlobalLogger.Error(exception.Message);
@@ -178,7 +203,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			GlobalLogger.NewLine();
 		}
 
-		internal void LazyLoadKeyValue(string appId) {
+		internal void LazyLoadApplicationContext(string appId) {
 			if (!m_appsContexts.ContainsKey(appId)) {
 				m_appsContexts[appId] = new DeveloperApplicationContext();
 				//TODO: read from disk saved data
@@ -186,7 +211,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 		}
 
 		internal string GetKeyValue(string key, string appId) {
-			LazyLoadKeyValue(appId);
+			LazyLoadApplicationContext(appId);
 
 			if (m_appsContexts.TryGetValue(appId, out var context)) {
 				if (context.KeyValue.TryGetValue(key, out var item)) {
@@ -198,7 +223,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 		}
 
 		internal void SetKeyValue(string key, string appId, string value) {
-			LazyLoadKeyValue(appId);
+			LazyLoadApplicationContext(appId);
 
 			if (m_appsContexts.TryGetValue(appId, out var context)) {
 				context.KeyValue[key] = value;
@@ -206,19 +231,42 @@ namespace WebApplaudDeveloper.ApplicationApis {
 		}
 
 		internal bool DeleteKeyValue(string key, string appId) {
-			LazyLoadKeyValue(appId);
+			LazyLoadApplicationContext(appId);
 
 			if (m_appsContexts.TryGetValue(appId, out var context)) {
-				return context.KeyValue.Remove(key);
+				return context.KeyValue.Remove(key, out _);
 			}
 
 			return true;
 		}
 
+		internal ShareContent? GetShareData(string key, string appId) {
+			LazyLoadApplicationContext(appId);
+
+			if (m_appsContexts.TryGetValue(appId, out var context)) {
+				if (context.Shares.TryGetValue(key, out var share)) {
+					return share;
+				}
+			}
+
+			return null;
+		}
+
+		internal string AddShareData(string shareType, string content, IEnumerable<string> attachments, string appId) {
+			LazyLoadApplicationContext(appId);
+
+			var id = Guid.NewGuid().ToString();
+			if (m_appsContexts.TryGetValue(appId, out var context)) {
+				context.Shares.Add(id, new ShareContent(content, attachments));
+			}
+
+			return id;
+		}
+
 		internal void CloseApp(string appId) {
 			if (m_appsContexts.ContainsKey(appId)) {
 				m_appsContexts.Remove(appId, out _);
-			 }
+			}
 		}
 
 	}

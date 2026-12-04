@@ -9,6 +9,7 @@
 		isSupportApi: function (api) {
 			switch (api) {
 				case 'share': return Promise.resolve(true);
+				case 'keyvalue': return Promise.resolve(true);
 				/*case 'webmail': return Promise.resolve(true);
 				case 'keyvaluedb': return Promise.resolve(true);
 				case 'room': return Promise.resolve(true);*/

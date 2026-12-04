@@ -26,6 +26,8 @@
 
 		public IEnumerable<string> Developers { get; set; } = Enumerable.Empty<string>();
 
+		public IEnumerable<string> ShareTypes { get; set; } = Enumerable.Empty<string>();
+
 		public IDictionary<string, string> Titles { get; set; } = new Dictionary<string, string>();
 
 
