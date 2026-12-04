@@ -41,18 +41,18 @@
 		},
 		//FileSystem
 		getFolderRoots: async function () {
-			const response = await fetch(`folderroots`);
+			const response = await fetch(`/folderroots`);
 			return await response.json();
 		},
 		getFolderItems: async function (rootId, id) {
-			const response = await fetch(`folderitems?rootid=${rootId}&id=${id}`);
+			const response = await fetch(`/folderitems?rootid=${rootId}&id=${id}`);
 			return await response.json();
 		},
 		getFileUrl: function (id) {
 			return Promise.resolve(`/file?id=${id}`);
 		},
 		setTextFileContent: async function (rootid, id, content) {
-			const response = await fetch(`settextcontext?rootid=${rootid}&id=${id}`, {
+			const response = await fetch(`/settextcontext?rootid=${rootid}&id=${id}`, {
 				method: 'POST',
 				body: content
 			});
@@ -64,11 +64,22 @@
 
 		},
 		//Share
-		runShareData: function (shareType, content, attachmentFiles) {
+		runShareData: async function (shareType, content, attachmentFiles) {
+			const model = {
+				shareType: shareType,
+				content: content,
+				attachments: attachmentFiles
+			};
 
+			const response = await fetch(`/runsharedata`, {
+				method: 'POST',
+				body: JSON.stringify(model)
+			});
+			return await response.json();
 		},
-		getShareData: function (id) {
-			return ``;
+		getShareData: async function (id) {
+			const response = await fetch(`/getsharedata`);
+			return await response.json();
 		},
 		//KeyValue Database
 		setKeyValue: async function (key, value, appId) {
