@@ -82,7 +82,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 					var id = m_internal.AddShareData(model.ShareType, model.Content, model.Attachments, needOpenApp.Id);
 
-					return Results.Content(ApplicationUrl(needOpenApp) + "?shareid=" + id, contentType: "text/plain");
+					return Results.Json(ApplicationUrl(needOpenApp) + "?shareid=" + id, AppJsonSerializerContext.Default);
 				}
 				catch (Exception exception) {
 					GlobalLogger.Error(exception.Message);
@@ -185,6 +185,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 					ManifestUrl = manifestModel.ManifestUrl,
 					StartupPage = manifestModel.StartupPage,
 					Icon = manifestModel.Icon,
+					ShareTypes = manifestModel.ShareTypes.ToArray(),
 				};
 				m_apps.Add(appmodel);
 

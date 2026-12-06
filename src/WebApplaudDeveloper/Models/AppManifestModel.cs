@@ -38,6 +38,9 @@ namespace WebApplaudDeveloper.Models {
 		[JsonPropertyName("startupPage")]
 		public string StartupPage { get; set; } = "";
 
+		[JsonPropertyName("shareTypes")]
+		public IEnumerable<string> ShareTypes { get; set; } = Enumerable.Empty<string>();
+
 	}
 
 }

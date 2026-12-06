@@ -73,6 +73,7 @@
 
 			const response = await fetch(`/runsharedata`, {
 				method: 'POST',
+				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify(model)
 			});
 			return await response.json();
