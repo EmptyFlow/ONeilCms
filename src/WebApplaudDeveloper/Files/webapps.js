@@ -71,15 +71,23 @@
 				attachments: attachmentFiles
 			};
 
-			const response = await fetch(`/runsharedata`, {
-				method: 'POST',
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(model)
-			});
-			return await response.json();
+			try {
+				const response = await fetch(`/runsharedata`, {
+					method: 'POST',
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(model)
+				});
+				const result = await response.json();
+				const isPath = result.startsWith('http://') || result.startsWith('https://');
+				if (!isPath) return { complete: false, message: result };
+
+				window.location.href = result;
+			} catch(ex) {
+				return { complete: false, message: 'common error' };
+			}
 		},
-		getShareData: async function (id) {
-			const response = await fetch(`/getsharedata`);
+		getShareData: async function (id, appId) {
+			const response = await fetch(`/getsharedata?id=${id}&appid=${appId || appIdentifier}`, { method: 'DELETE' });
 			return await response.json();
 		},
 		//KeyValue Database

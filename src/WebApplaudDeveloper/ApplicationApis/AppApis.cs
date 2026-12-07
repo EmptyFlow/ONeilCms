@@ -81,8 +81,8 @@ namespace WebApplaudDeveloper.ApplicationApis {
 					if (needOpenApp is null) return Results.NotFound();
 
 					var id = m_internal.AddShareData(model.ShareType, model.Content, model.Attachments, needOpenApp.Id);
-
-					return Results.Json(ApplicationUrl(needOpenApp) + "?shareid=" + id, AppJsonSerializerContext.Default);
+					var host = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}";
+					return Results.Json(host + ApplicationUrl(needOpenApp) + "?shareid=" + id, AppJsonSerializerContext.Default);
 				}
 				catch (Exception exception) {
 					GlobalLogger.Error(exception.Message);
