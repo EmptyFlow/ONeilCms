@@ -68,48 +68,58 @@
 <body>
 <div id="app">
 	<div>
-		<div class="app-full-container" v-for="(app, index) in applications" :key="index">
-			<div class="app-title-container">
-				<div>{{ app.title }}</div>
-				<img :src="app.icon" width=30 height=30 />				
-			</div>
+		<div class="flex-column">
+			<div class="header-text">Manage applications</div>
 			<div>
-				<button @click="openApp(app.identifier)">Open App</button>
-				<button @click="closeApp(app.identifier)">Close App</button>
+				<select v-model="manageSelectedApplication">
+					<option v-for="(app, index) in applications" :value="app.identifier" :key="index">{{ app.title }}</option>
+				</select>
 			</div>
+			<div class="flex-row flex-base-center">
+				<button @click="openApp(manageSelectedApplication)" :disabled="!manageSelectedApplication">Open App</button>
+				<button @click="closeApp(manageSelectedApplication)" :disabled="!manageSelectedApplication">Close App</button>
+			</div>
+		</div>
+		<div class="flex-column">
+			<div class="header-text">Manage KeyValue</div>
 			<div>
+				<select v-model="keyValueSelectedApplication">
+					<option v-for="(app, index) in applications" :value="app.identifier" :key="index">{{ app.title }}</option>
+				</select>
+			</div>
+			<div class="flex-column">
 				<div>
-					<button @click="setKV(app.identifier,app.setKVKey,app.setKVValue)">Set KeyValue</button>
-					<span>Key</span><input type="text" v-model="app.setKVKey" />
-					<span>Value</span><input type="text"  v-model="app.setKVValue" />
+					<span>Key</span>
+					<input type="text" v-model="setKVKey" :disabled="!keyValueSelectedApplication" />
+					<span>Value</span>
+					<input type="text"  v-model="setKVValue" :disabled="!keyValueSelectedApplication" />
+					<button @click="setKV()">Set KeyValue</button>
 				</div>
 				<div>
-					<button @click="getKV(app)">Get KeyValue</button>
-					<span>Key</span><input type="text" v-model="app.getKVKey" />
-					<span>{{ app.getKVValue }}</span>
+					<span>Key</span><input type="text" v-model="getKVKey" :disabled="!keyValueSelectedApplication" />
+					<button @click="getKV()">Get KeyValue</button>
+					<span>{{ getKVValue }}</span>
 				</div>
 				<div>
-					<button @click="deleteKV(app.identifier, app.deleteKVKey)">Delete KeyValue</button>
-					<span>Key</span><input type="text" v-model="app.deleteKVKey" />
+					<span>Key</span><input type="text" v-model="deleteKVKey" :disabled="!keyValueSelectedApplication" />
+					<button @click="deleteKV()">Delete KeyValue</button>
 				</div>
 			</div>
 		</div>
-		<div>
-			<div class="flex-column">
-				<div class="header-text">Share content to application</div>
-				<div>
-					<div class="flex-row flex-base-center field-container">
-						<span>Share type</span>
-						<input type="text" v-model="shareType" />
-					</div>
-					<div class="flex-row flex-base-center field-container">
-						<span>Content</span>
-						<input type="text" v-model="shareContent" />
-					</div>
-					<div class="flex-column">
-						<button @click="runShareApp(shareType, shareContent)" style="width: 200px;">Run Share</button>
-						<span>{{ shareError }}</span>
-					</div>
+		<div class="flex-column">
+			<div class="header-text">Share content to application</div>
+			<div>
+				<div class="flex-row flex-base-center field-container">
+					<span>Share type</span>
+					<input type="text" v-model="shareType" />
+				</div>
+				<div class="flex-row flex-base-center field-container">
+					<span>Content</span>
+					<input type="text" v-model="shareContent" />
+				</div>
+				<div class="flex-column">
+					<button @click="runShareApp(shareType, shareContent)" style="width: 200px;">Run Share</button>
+					<span>{{ shareError }}</span>
 				</div>
 			</div>
 		</div>
@@ -124,6 +134,13 @@
 			const shareType = ref('');
 			const shareContent = ref('');
 			const shareError = ref('');
+			const manageSelectedApplication = ref(null);
+			const keyValueSelectedApplication = ref(null);
+			const setKVKey = ref(null);
+			const setKVValue = ref(null);
+			const getKVKey = ref(null);
+			const getKVValue = ref(null);
+			const deleteKVKey = ref(null);
 			
 			async function getAllApplication() {
 				applications.value = await webAppApi.getApps();
@@ -137,17 +154,17 @@
 				await webAppApi.closeApp(id);
 			}
 
-			async function getKV(app) {
-				const res = await webAppApi.getKeyValue(app.getKVKey,app.identifier);
-				app.getKVValue = res;
+			async function getKV() {
+				const res = await webAppApi.getKeyValue(getKVKey.value, keyValueSelectedApplication.value);
+				getKVValue.value = res;
 			}
 
-			async function setKV(appId, key,value) {
-				await webAppApi.setKeyValue(key,value,appId);
+			async function setKV() {
+				await webAppApi.setKeyValue(setKVKey.value, setKVValue.value, keyValueSelectedApplication.value);
 			}
 
-			async function deleteKV(appId, key) {
-				await webAppApi.removeKeyValue(key,appId);
+			async function deleteKV() {
+				await webAppApi.removeKeyValue(deleteKVKey.value, keyValueSelectedApplication.value);
 			}
 
 			async function runShareApp(shareType, shareContent) {
@@ -162,6 +179,13 @@
 				shareType,
 				shareContent,
 				shareError,
+				manageSelectedApplication,
+				keyValueSelectedApplication,
+				setKVKey,
+				setKVValue,
+				getKVKey,
+				getKVValue,
+				deleteKVKey,
 				openApp,
 				closeApp,
 				setKV,

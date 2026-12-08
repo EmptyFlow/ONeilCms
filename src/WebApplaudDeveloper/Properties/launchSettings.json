@@ -2,7 +2,7 @@
   "profiles": {
 		"http": {
 			"commandName": "Project",
-			"commandLineArgs": "run -appspath=C:/work/Repositories/AppsFolder/apps -datapath=C:/work/Repositories/AppsFolder/data/common",
+			"commandLineArgs": "run -appspath=C:/work/Repositories/OnCms/ONeilCms/src/WebApplaudTestApplications -datapath=C:/work/Repositories/AppsFolder/data/common",
 			"environmentVariables": {
 				"ASPNETCORE_ENVIRONMENT": "Development"
 			},

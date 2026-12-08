@@ -396,3 +396,6 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+/src/WebApplaudTestApplications/applicationdrawer/appapi.js
+/src/WebApplaudTestApplications/calculator/appapi.js
+/src/WebApplaudTestApplications/webapplaud-developerapp/appapi.js
