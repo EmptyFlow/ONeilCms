@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Applications Drawer" />
+    <title>Applications</title>
+	<script src="appapi.js"></script>
+	<style>
+		.app-container {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+		}
+	</style>
+	<model id="mymodel">
+		<property name="apps" type="array" default="[]" />
+		<property name="openApp" type="event-handler" prevent="true" stop="true">
+			const identifier = data
+			webAppApi.openApp(identifier);
+		</property>
+		<init>
+			setTimeout(async () => {
+				model.apps = await webAppApi.getApps();
+			});
+	  	</init>
+	</model>	
+</head>
+<body>
+<div>
+	<div h-model="#mymodel" h-loop="model.apps as item">
+		<template>
+			<div h-model="#mymodel" e-click="model.openApp(item.identifier)" h-content class="app-container">
+				<img h-src="item.icon" width="30" height="30" />
+				<span>{{ item.title }}</span>
+			</div>
+		</template>
+  </div>
+</div>
+<script src="flowhtml.js"></script>
+</body>
+</html>

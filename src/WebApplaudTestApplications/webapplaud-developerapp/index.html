@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Test WebApps Application" />
+    <title>Test WebApps Application</title>
+    <script src="appapi.js"></script>
+	<script type="importmap">
+		{
+		  "imports": {
+			"vue": "./vue.js"
+		  }
+		}
+	</script>
+	<style>
+		.app-title-container {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			width: 300px;
+
+			& > div {
+				flex: 1;
+				font-size: 17px;
+			}
+		}
+
+		.app-full-container {
+			border-radius: 2px;
+			border-color: lightgray;
+			border-style: solid;
+			border-width: 1px 0 0 0;
+		}
+		.header-text {
+			font-size: 18px;
+			font-style: italic;
+		}
+		.field-container {
+			& > span {
+				min-width: 120px;
+			}
+		}
+
+		.flex-row {
+			display: flex;
+			flex-direction: row;
+		}
+		.flex-column {
+			display: flex;
+			flex-direction: column;
+		}
+		.flex-base-center {
+			align-items: center;
+		}
+		.flex-other-center {
+			justify-content: center;
+		}
+		.flex-both-center {
+			align-items: center;
+			justify-content: center;
+		}
+		.flex-1 {
+			flex: 1;
+		}
+	</style>
+</head>
+<body>
+<div id="app">
+	<div>
+		<div class="app-full-container" v-for="(app, index) in applications" :key="index">
+			<div class="app-title-container">
+				<div>{{ app.title }}</div>
+				<img :src="app.icon" width=30 height=30 />				
+			</div>
+			<div>
+				<button @click="openApp(app.identifier)">Open App</button>
+				<button @click="closeApp(app.identifier)">Close App</button>
+			</div>
+			<div>
+				<div>
+					<button @click="setKV(app.identifier,app.setKVKey,app.setKVValue)">Set KeyValue</button>
+					<span>Key</span><input type="text" v-model="app.setKVKey" />
+					<span>Value</span><input type="text"  v-model="app.setKVValue" />
+				</div>
+				<div>
+					<button @click="getKV(app)">Get KeyValue</button>
+					<span>Key</span><input type="text" v-model="app.getKVKey" />
+					<span>{{ app.getKVValue }}</span>
+				</div>
+				<div>
+					<button @click="deleteKV(app.identifier, app.deleteKVKey)">Delete KeyValue</button>
+					<span>Key</span><input type="text" v-model="app.deleteKVKey" />
+				</div>
+			</div>
+		</div>
+		<div>
+			<div class="flex-column">
+				<div class="header-text">Share content to application</div>
+				<div>
+					<div class="flex-row flex-base-center field-container">
+						<span>Share type</span>
+						<input type="text" v-model="shareType" />
+					</div>
+					<div class="flex-row flex-base-center field-container">
+						<span>Content</span>
+						<input type="text" v-model="shareContent" />
+					</div>
+					<div class="flex-column">
+						<button @click="runShareApp(shareType, shareContent)" style="width: 200px;">Run Share</button>
+						<span>{{ shareError }}</span>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+<script type="module">
+	import { createApp, ref } from 'vue'
+	
+	const app = createApp({
+		setup() {
+			const applications = ref([]);
+			const shareType = ref('');
+			const shareContent = ref('');
+			const shareError = ref('');
+			
+			async function getAllApplication() {
+				applications.value = await webAppApi.getApps();
+			}
+
+			async function openApp(id) {
+				await webAppApi.openApp(id);
+			}
+
+			async function closeApp(id) {
+				await webAppApi.closeApp(id);
+			}
+
+			async function getKV(app) {
+				const res = await webAppApi.getKeyValue(app.getKVKey,app.identifier);
+				app.getKVValue = res;
+			}
+
+			async function setKV(appId, key,value) {
+				await webAppApi.setKeyValue(key,value,appId);
+			}
+
+			async function deleteKV(appId, key) {
+				await webAppApi.removeKeyValue(key,appId);
+			}
+
+			async function runShareApp(shareType, shareContent) {
+				const result = await webAppApi.runShareData(shareType, shareContent, []);
+				shareError.value = result.complete ? '' : result.message;
+			}
+
+			getAllApplication();
+		
+			return {
+				applications,
+				shareType,
+				shareContent,
+				shareError,
+				openApp,
+				closeApp,
+				setKV,
+				getKV,
+				deleteKV,
+				runShareApp
+			};
+		}
+	});
+
+	app.mount('#app');
+</script>
+</body>
+</html>

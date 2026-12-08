@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>App Drawer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #fff;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ===== Phone frame ===== */
+  .phone {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    height: 100vh;
+    max-height: 900px;
+    margin: 0 auto;
+    overflow: hidden;
+    background: linear-gradient(160deg, #1e3c72 0%, #2a5298 35%, #7e57c2 70%, #e91e63 100%);
+    background-size: 200% 200%;
+    animation: bgshift 18s ease infinite;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.45);
+  }
+  @keyframes bgshift {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  /* ===== Status bar ===== */
+  .statusbar {
+    position: relative;
+    z-index: 30;
+    height: 44px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+  }
+  .statusbar .time { font-variant-numeric: tabular-nums; }
+  .statusbar .icons { display: flex; align-items: center; gap: 6px; }
+  .statusbar .icons svg { width: 18px; height: 12px; fill: #fff; }
+  .battery {
+    width: 26px; height: 12px; border: 1.5px solid rgba(255,255,255,0.85);
+    border-radius: 3px; position: relative; padding: 1px;
+  }
+  .battery::after {
+    content: ''; position: absolute; right: -3px; top: 3px;
+    width: 2px; height: 6px; background: rgba(255,255,255,0.85); border-radius: 0 2px 2px 0;
+  }
+  .battery .lvl { height: 100%; width: 78%; background: #fff; border-radius: 1px; }
+
+  /* ===== Search ===== */
+  .searchwrap {
+    padding: 6px 20px 14px;
+    display: flex; justify-content: center;
+    position: relative; z-index: 20;
+  }
+  .search {
+    width: 100%;
+    max-width: 320px;
+    height: 36px;
+    border-radius: 18px;
+    background: rgba(255,255,255,0.22);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255,255,255,0.18);
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 14px;
+    color: #fff;
+    transition: background 0.25s;
+  }
+  .search:focus-within { background: rgba(255,255,255,0.32); }
+  .search svg { width: 16px; height: 16px; fill: #fff; opacity: 0.9; flex: none; }
+  .search input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: #fff; font-size: 15px; min-width: 0;
+  }
+  .search input::placeholder { color: rgba(255,255,255,0.85); }
+
+  /* ===== Pages viewport ===== */
+  .viewport {
+    position: relative;
+    flex: 1;
+    height: calc(100% - 44px - 56px - 36px - 100px);
+    overflow: hidden;
+  }
+  .pages {
+    display: flex;
+    height: 100%;
+    transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+    will-change: transform;
+  }
+  .page {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    padding: 6px 18px 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: 92px;
+    gap: 18px 6px;
+    align-content: start;
+  }
+
+  /* ===== App icon ===== */
+  .app {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 4px; cursor: pointer;
+    position: relative;
+    touch-action: none;
+  }
+  .app .icon {
+    width: 60px; height: 60px;
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+    color: #fff;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.2);
+    position: relative;
+    transition: transform 0.15s;
+  }
+  .app:active .icon { transform: scale(0.92); }
+  .app .label {
+    font-size: 11px;
+    max-width: 76px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    line-height: 1.2;
+  }
+  .app .badge {
+    position: absolute; top: -4px; right: -4px;
+    background: #ff3b30; color: #fff;
+    font-size: 11px; font-weight: 700;
+    min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px solid rgba(0,0,0,0.15);
+    z-index: 2;
+  }
+
+  /* ===== Wiggle / edit mode ===== */
+  .edit .app:not(.dragging) .icon {
+    animation: wiggle 0.25s ease-in-out infinite;
+  }
+  .edit .app .icon { animation-delay: var(--d, 0s); }
+  @keyframes wiggle {
+    0%, 100% { transform: rotate(0deg); }
+    25%      { transform: rotate(-8deg); }
+    75%      { transform: rotate(8deg); }
+  }
+  .app .del {
+    position: absolute;
+    top: -6px; right: 2px;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    display: none;
+    align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+    z-index: 5;
+    border: 1.5px solid #fff;
+    line-height: 1;
+  }
+  .edit .app .del { display: flex; }
+  .edit .app .del:hover { background: #ff3b30; }
+
+  /* dragging */
+  .app.dragging { z-index: 100; }
+  .app.dragging .icon {
+    transform: scale(1.15);
+    box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    animation: none !important;
+  }
+  .app.ghost { opacity: 0.25; }
+
+  /* ===== Folder ===== */
+  .folder {
+    width: 60px; height: 60px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.18);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 2px;
+    padding: 4px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.2);
+    cursor: pointer;
+  }
+  .folder .mini {
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .folder-label {
+    margin-top: 4px;
+    font-size: 11px;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+  }
+  .folder-wrap {
+    display: flex; flex-direction: column; align-items: center;
+    position: relative; touch-action: none;
+  }
+  .folder-wrap .del {
+    position: absolute; top: -6px; right: 2px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: rgba(0,0,0,0.55); color: #fff;
+    display: none; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+    z-index: 5; border: 1.5px solid #fff; line-height: 1;
+  }
+  .edit .folder-wrap .del { display: flex; }
+
+  /* Folder open view */
+  .folder-overlay {
+    position: absolute; inset: 0;
+    background: rgba(0,0,0,0.45);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    z-index: 50;
+    display: none;
+    align-items: center; justify-content: center;
+    animation: fadein 0.2s;
+  }
+  .folder-overlay.show { display: flex; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  .folder-card {
+    width: 86%;
+    max-width: 340px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 22px;
+    padding: 18px;
+    animation: pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .folder-card .title {
+    text-align: center; font-size: 14px; opacity: 0.9;
+    margin-bottom: 14px;
+  }
+  .folder-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px 6px;
+  }
+
+  /* ===== Page dots ===== */
+  .dots {
+    height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    gap: 8px;
+    position: relative; z-index: 20;
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.35);
+    transition: all 0.2s;
+  }
+  .dot.active { background: #fff; transform: scale(1.2); }
+
+  /* ===== Dock ===== */
+  .dock {
+    height: 100px;
+    margin: 0 12px 12px;
+    border-radius: 28px;
+    background: rgba(255,255,255,0.18);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    border: 1px solid rgba(255,255,255,0.15);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    align-items: center;
+    justify-items: center;
+    padding: 10px;
+    position: relative; z-index: 20;
+  }
+  .dock .app .label { display: none; }
+  .dock .app .icon { width: 60px; height: 60px; }
+
+  /* ===== Home bar / Done button ===== */
+  .homebar {
+    position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%);
+    width: 134px; height: 5px; border-radius: 3px;
+    background: rgba(255,255,255,0.6);
+    z-index: 40;
+  }
+  .done-btn {
+    position: absolute;
+    top: 50px; right: 20px;
+    color: #fff; font-size: 14px; font-weight: 600;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    z-index: 40;
+    display: none;
+    cursor: pointer;
+    padding: 6px 10px;
+  }
+  .edit .done-btn { display: block; }
+
+  /* ===== Toast ===== */
+  .toast {
+    position: absolute;
+    bottom: 130px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 16px;
+    font-size: 13px;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ===== Hint ===== */
+  .hint {
+    position: absolute;
+    top: 96px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.55);
+    padding: 8px 14px; border-radius: 14px;
+    font-size: 12px; z-index: 25;
+    opacity: 0; transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .hint.show { opacity: 1; }
+
+  /* Larger screens frame the phone */
+  @media (min-width: 480px) {
+    body {
+      background: #0a0a14;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .phone {
+      border-radius: 44px;
+      border: 10px solid #1a1a1a;
+      height: 880px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+
+  <!-- Status bar -->
+  <div class="statusbar">
+    <div class="time" id="clock">9:41</div>
+    <div class="icons">
+      <svg viewBox="0 0 18 12"><path d="M1 9h2v2H1zm4-2h2v4H5zm4-2h2v6H9zm4-2h2v8h-2z"/></svg>
+      <svg viewBox="0 0 18 12"><path d="M9 0C5.5 0 2.3 1.3 0 3.5l1.4 1.4C3.4 3 6 2 9 2s5.6 1 7.6 2.9L18 3.5C15.7 1.3 12.5 0 9 0zm0 4C6.5 4 4.3 4.9 2.6 6.4l1.4 1.4C5.4 6.6 7.1 6 9 6s3.6.6 5 1.8l1.4-1.4C13.7 4.9 11.5 4 9 4zm0 4c-1.3 0-2.5.5-3.4 1.3L9 12l3.4-2.7C11.5 8.5 10.3 8 9 8z"/></svg>
+      <div class="battery"><div class="lvl"></div></div>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="searchwrap">
+    <div class="search">
+      <svg viewBox="0 0 16 16"><path d="M7 1a6 6 0 1 0 3.7 10.7l3.6 3.6 1.4-1.4-3.6-3.6A6 6 0 0 0 7 1zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>
+      <input type="text" id="searchInput" placeholder="Search" />
+    </div>
+  </div>
+
+  <!-- Pages -->
+  <div class="viewport" id="viewport">
+    <div class="pages" id="pages"></div>
+  </div>
+
+  <!-- Dots -->
+  <div class="dots" id="dots"></div>
+
+  <!-- Dock -->
+  <div class="dock" id="dock"></div>
+
+  <!-- Folder overlay -->
+  <div class="folder-overlay" id="folderOverlay">
+    <div class="folder-card">
+      <div class="title" id="folderTitle">Folder</div>
+      <div class="folder-grid" id="folderGrid"></div>
+    </div>
+  </div>
+
+  <!-- Done button -->
+  <div class="done-btn" id="doneBtn">Done</div>
+
+  <!-- Home indicator -->
+  <div class="homebar" id="homebar"></div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Hint -->
+  <div class="hint" id="hint">Long-press an app to edit</div>
+
+</div>
+
+<script>
+/* ============================================================
+   App Drawer - iOS/Android style
+   ============================================================ */
+
+const ICONS = {
+  messages:  { emoji: "💬", bg: "linear-gradient(135deg,#5af56b,#1ec946)", label: "Messages", badge: 3 },
+  mail:      { emoji: "✉️", bg: "linear-gradient(135deg,#5ac8fa,#0a84ff)", label: "Mail", badge: 12 },
+  camera:    { emoji: "📷", bg: "linear-gradient(135deg,#8e8e93,#3a3a3c)", label: "Camera" },
+  photos:    { emoji: "🌅", bg: "linear-gradient(135deg,#ffd3a0,#ff7eb3,#a18cd1)", label: "Photos" },
+  maps:      { emoji: "🗺️", bg: "linear-gradient(135deg,#9be7c4,#34c759)", label: "Maps" },
+  clock:     { emoji: "⏰", bg: "linear-gradient(135deg,#1c1c1e,#48484a)", label: "Clock" },
+  weather:   { emoji: "☁️", bg: "linear-gradient(135deg,#4fc3f7,#0288d1)", label: "Weather" },
+  reminders: { emoji: "✅", bg: "linear-gradient(135deg,#fff5f5,#ff453a)", label: "Reminders" },
+  notes:     { emoji: "📝", bg: "linear-gradient(135deg,#fff9c4,#ffd54f)", label: "Notes", color:"#333" },
+  calculator:{ emoji: "🧮", bg: "linear-gradient(135deg,#ff9500,#ff6b00)", label: "Calculator" },
+  settings:  { emoji: "⚙️", bg: "linear-gradient(135deg,#b0bec5,#607d8b)", label: "Settings" },
+  music:     { emoji: "🎵", bg: "linear-gradient(135deg,#fc6076,#ff4e50)", label: "Music" },
+  appstore:  { emoji: "🅰️", bg: "linear-gradient(135deg,#34c759,#00b24f)", label: "App Store" },
+  health:    { emoji: "❤️", bg: "linear-gradient(135deg,#ff6b6b,#fa233b)", label: "Health" },
+  wallet:    { emoji: "💳", bg: "linear-gradient(135deg,#1c1c1e,#48484a)", label: "Wallet" },
+  phone:     { emoji: "📞", bg: "linear-gradient(135deg,#34c759,#00b24f)", label: "Phone", badge: 5 },
+  facetime:  { emoji: "📹", bg: "linear-gradient(135deg,#5af56b,#1ec946)", label: "FaceTime" },
+  calendar:  { emoji: "📅", bg: "linear-gradient(135deg,#fff,#eee)", label: "Calendar", color:"#333" },
+  podcast:   { emoji: "🎙️", bg: "linear-gradient(135deg,#c6a4ff,#8e44ee)", label: "Podcasts" },
+  tv:        { emoji: "📺", bg: "linear-gradient(135deg,#1c1c1e,#48484a)", label: "TV" },
+  files:     { emoji: "📁", bg: "linear-gradient(135deg,#5ac8fa,#0a84ff)", label: "Files" },
+  news:      { emoji: "📰", bg: "linear-gradient(135deg,#ff6b6b,#fa233b)", label: "News" },
+  stocks:    { emoji: "📈", bg: "linear-gradient(135deg,#1c1c1e,#48484a)", label: "Stocks" },
+  homekit:   { emoji: "🏠", bg: "linear-gradient(135deg,#ff9500,#ff6b00)", label: "Home" },
+  books:     { emoji: "📚", bg: "linear-gradient(135deg,#ff9500,#ff6b00)", label: "Books" },
+  translate: { emoji: "🌍", bg: "linear-gradient(135deg,#5ac8fa,#0a84ff)", label: "Translate" },
+  shortcuts: { emoji: "⚡", bg: "linear-gradient(135deg,#c6a4ff,#8e44ee)", label: "Shortcuts" },
+  compass:   { emoji: "🧭", bg: "linear-gradient(135deg,#1c1c1e,#48484a)", label: "Compass" },
+  safari:    { emoji: "🧭", bg: "linear-gradient(135deg,#5ac8fa,#0a84ff)", label: "Safari" },
+  contacts:  { emoji: "👤", bg: "linear-gradient(135deg,#b0bec5,#607d8b)", label: "Contacts" },
+};
+
+// State structure:
+// pages: array of arrays; each item is either {type:'app', id} or {type:'folder', name, items:[{id,...}]}
+// dock: array of {type:'app', id}
+
+let state = {
+  pages: [
+    [
+      { type:'app', id:'facetime' },
+      { type:'app', id:'calendar' },
+      { type:'app', id:'photos' },
+      { type:'app', id:'camera' },
+      { type:'app', id:'mail' },
+      { type:'app', id:'notes' },
+      { type:'app', id:'reminders' },
+      { type:'app', id:'clock' },
+      { type:'app', id:'maps' },
+      { type:'app', id:'weather' },
+      { type:'app', id:'stocks' },
+      { type:'app', id:'podcast' },
+      { type:'app', id:'news' },
+      { type:'app', id:'tv' },
+      { type:'app', id:'homekit' },
+      { type:'app', id:'health' },
+      { type:'app', id:'wallet' },
+      { type:'app', id:'settings' },
+      { type:'app', id:'appstore' },
+      { type:'app', id:'files' },
+      { type:'app', id:'books' },
+      { type:'app', id:'translate' },
+      { type:'app', id:'shortcuts' },
+      { type:'app', id:'compass' },
+    ],
+    [
+      { type:'folder', name:'Utilities', items:[
+        { id:'calculator' }, { id:'clock' }, { id:'compass' }, { id:'weather' }, { id:'stocks' }, { id:'files' }
+      ]},
+      { type:'app', id:'safari' },
+      { type:'app', id:'music' },
+      { type:'app', id:'messages' },
+    ]
+  ],
+  dock: [
+    { type:'app', id:'phone' },
+    { type:'app', id:'safari' },
+    { type:'app', id:'messages' },
+    { type:'app', id:'music' },
+  ],
+  currentPage: 0,
+  editMode: false,
+  openFolder: null, // {pageIndex, slotIndex}
+};
+
+const PAGE_SIZE = 24; // 4 cols * 6 rows
+const phone = document.getElementById('phone');
+const pagesEl = document.getElementById('pages');
+const dotsEl = document.getElementById('dots');
+const dockEl = document.getElementById('dock');
+const viewport = document.getElementById('viewport');
+const doneBtn = document.getElementById('doneBtn');
+const folderOverlay = document.getElementById('folderOverlay');
+const folderGrid = document.getElementById('folderGrid');
+const folderTitle = document.getElementById('folderTitle');
+const toastEl = document.getElementById('toast');
+const hintEl = document.getElementById('hint');
+const searchInput = document.getElementById('searchInput');
+
+let uidCounter = 1;
+function nextUid(){ return 'f' + (uidCounter++); }
+
+/* ----- Rendering ----- */
+
+function iconHtml(id, opts={}) {
+  const cfg = ICONS[id];
+  if (!cfg) return '';
+  const color = cfg.color ? `color:${cfg.color};` : '';
+  const badge = cfg.badge ? `<span class="badge">${cfg.badge}</span>` : '';
+  return `<div class="icon" style="background:${cfg.bg};${color}">${cfg.emoji}${badge}</div>`;
+}
+
+function appHtml(id, uid, opts={}) {
+  const cfg = ICONS[id] || { label: id };
+  return `<div class="app" data-uid="${uid}" data-id="${id}">
+    ${iconHtml(id)}
+    <div class="label">${cfg.label}</div>
+    <div class="del">×</div>
+  </div>`;
+}
+
+function folderHtml(folder, uid) {
+  const minis = folder.items.slice(0,4).map(it => {
+    const cfg = ICONS[it.id] || {};
+    return `<div class="mini" style="background:${cfg.bg||'#666'};color:${cfg.color||'#fff'}">${cfg.emoji||'?'}</div>`;
+  }).join('');
+  return `<div class="folder-wrap" data-uid="${uid}" data-type="folder">
+    <div class="folder">${minis}</div>
+    <div class="folder-label">${folder.name}</div>
+    <div class="del">×</div>
+  </div>`;
+}
+
+function render() {
+  // Pages
+  pagesEl.innerHTML = '';
+  state.pages.forEach((page, pi) => {
+    const pageEl = document.createElement('div');
+    pageEl.className = 'page';
+    pageEl.dataset.page = pi;
+    // pad to PAGE_SIZE with empty slots
+    page.forEach((item, idx) => {
+      const uid = `${pi}-${idx}-${item.type}-${item.id||item.name}`;
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      slot.style.display = 'contents';
+      slot.dataset.pi = pi;
+      slot.dataset.idx = idx;
+      if (item.type === 'app') {
+        slot.innerHTML = appHtml(item.id, uid);
+      } else if (item.type === 'folder') {
+        slot.innerHTML = folderHtml(item, uid);
+      }
+      pageEl.appendChild(slot);
+    });
+    pagesEl.appendChild(pageEl);
+  });
+
+  // Dots
+  dotsEl.innerHTML = '';
+  state.pages.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === state.currentPage ? ' active' : '');
+    d.dataset.page = i;
+    d.onclick = () => goToPage(i);
+    dotsEl.appendChild(d);
+  });
+
+  // Dock
+  dockEl.innerHTML = '';
+  state.dock.forEach((item, idx) => {
+    if (item.type === 'app') {
+      const uid = `dock-${idx}-${item.id}`;
+      const wrap = document.createElement('div');
+      wrap.style.display = 'contents';
+      wrap.dataset.dock = idx;
+      wrap.innerHTML = appHtml(item.id, uid);
+      dockEl.appendChild(wrap);
+    }
+  });
+
+  // Update transform
+  pagesEl.style.transform = `translateX(-${state.currentPage * 100}%)`;
+
+  // Edit mode
+  phone.classList.toggle('edit', state.editMode);
+
+  // Random wiggle delays
+  document.querySelectorAll('.app .icon, .folder-wrap .folder').forEach((el, i) => {
+    el.style.setProperty('--d', (Math.random()*0.2).toFixed(2)+'s');
+  });
+
+  bindInteractions();
+}
+
+/* ----- Navigation ----- */
+function goToPage(i) {
+  if (i < 0 || i >= state.pages.length) return;
+  state.currentPage = i;
+  pagesEl.style.transform = `translateX(-${state.currentPage * 100}%)`;
+  document.querySelectorAll('.dot').forEach((d, idx) => {
+    d.classList.toggle('active', idx === i);
+  });
+}
+
+/* ----- Edit mode ----- */
+function toggleEdit(on) {
+  state.editMode = on;
+  phone.classList.toggle('edit', on);
+  if (on) showToast('Edit mode — drag apps, tap × to delete');
+}
+doneBtn.onclick = () => toggleEdit(false);
+
+/* ----- Toast ----- */
+let toastTimer;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+/* ----- Hint ----- */
+function showHint(msg) {
+  hintEl.textContent = msg;
+  hintEl.classList.add('show');
+  setTimeout(() => hintEl.classList.remove('show'), 3000);
+}
+
+/* ----- Folder overlay ----- */
+function openFolderView(pi, idx) {
+  const folder = state.pages[pi][idx];
+  if (!folder || folder.type !== 'folder') return;
+  state.openFolder = { pi, idx };
+  folderTitle.textContent = folder.name;
+  folderGrid.innerHTML = '';
+  folder.items.forEach((it, i) => {
+    const cfg = ICONS[it.id] || { label: it.id };
+    const div = document.createElement('div');
+    div.innerHTML = `<div class="app" data-folder-item="${i}">
+      ${iconHtml(it.id)}
+      <div class="label">${cfg.label}</div>
+      <div class="del">×</div>
+    </div>`;
+    folderGrid.appendChild(div.firstChild);
+  });
+  folderOverlay.classList.add('show');
+}
+function closeFolderView() {
+  folderOverlay.classList.remove('show');
+  state.openFolder = null;
+}
+folderOverlay.onclick = (e) => {
+  if (e.target === folderOverlay) closeFolderView();
+};
+
+/* ----- Delete app from page ----- */
+function deleteFromPage(pi, idx) {
+  const item = state.pages[pi][idx];
+  if (!item) return;
+  if (item.type === 'folder') {
+    // unfold folder back into grid if space, else just remove
+    state.pages[pi].splice(idx, 1);
+    showToast('Folder removed');
+  } else {
+    state.pages[pi].splice(idx, 1);
+    showToast(`Removed ${ICONS[item.id]?.label || item.id}`);
+  }
+  // remove empty pages
+  cleanupPages();
+  render();
+}
+function deleteFromDock(idx) {
+  state.dock.splice(idx, 1);
+  render();
+}
+function deleteFromFolder(fi) {
+  const f = state.openFolder;
+  if (!f) return;
+  const folder = state.pages[f.pi][f.idx];
+  folder.items.splice(fi, 1);
+  if (folder.items.length <= 1) {
+    // collapse folder
+    const last = folder.items[0];
+    state.pages[f.pi][f.idx] = { type:'app', id:last.id };
+    closeFolderView();
+  } else {
+    openFolderView(f.pi, f.idx);
+  }
+  render();
+}
+
+function cleanupPages() {
+  // Remove trailing empty pages, keep at least 1
+  while (state.pages.length > 1 && state.pages[state.pages.length-1].length === 0) {
+    state.pages.pop();
+  }
+  if (state.currentPage >= state.pages.length) {
+    state.currentPage = state.pages.length - 1;
+  }
+}
+
+/* ============================================================
+   Drag & Drop (pointer events — works for mouse + touch)
+   ============================================================ */
+
+let drag = null; // { el, id, type, source, pointerId, offsetX, offsetY, startX, startY, moved, hoverTarget }
+
+function bindInteractions() {
+  // Long-press / click handlers on apps and folders
+  document.querySelectorAll('.app, .folder-wrap').forEach(el => {
+    el.addEventListener('pointerdown', onPointerDown);
+  });
+}
+
+function findSlotInfo(el) {
+  // returns {zone:'page'|'dock'|'folder', pi, idx, folderIdx}
+  const pageSlot = el.closest('[data-pi]');
+  if (pageSlot) return { zone:'page', pi:+pageSlot.dataset.pi, idx:+pageSlot.dataset.idx };
+  const dockSlot = el.closest('[data-dock]');
+  if (dockSlot) return { zone:'dock', idx:+dockSlot.dataset.dock };
+  return null;
+}
+
+function onPointerDown(e) {
+  if (e.button !== undefined && e.button !== 0) return;
+  const el = e.currentTarget;
+  e.preventDefault();
+
+  const info = {
+    el,
+    pointerId: e.pointerId,
+    startX: e.clientX,
+    startY: e.clientY,
+    offsetX: 0, offsetY: 0,
+    moved: false,
+    longPressTriggered: false,
+    isFolder: el.classList.contains('folder-wrap'),
+    isApp: el.classList.contains('app'),
+    info: findSlotInfo(el),
+    id: el.dataset.id,
+    folderItemIdx: el.dataset.folderItem,
+  };
+
+  drag = info;
+
+  // Long press to enter edit mode (if not already)
+  const startLongPress = () => {
+    if (drag !== info) return;
+    if (!state.editMode) {
+      toggleEdit(true);
+    }
+    info.longPressTriggered = true;
+    beginDrag(e);
+  };
+  info.longPressTimer = setTimeout(startLongPress, 350);
+
+  // Track movement to detect drag vs tap
+  el.setPointerCapture(e.pointerId);
+  el.addEventListener('pointermove', onPointerMove);
+  el.addEventListener('pointerup', onPointerUp);
+  el.addEventListener('pointercancel', onPointerUp);
+}
+
+function onPointerMove(e) {
+  if (!drag || drag.pointerId !== e.pointerId) return;
+  const dx = e.clientX - drag.startX;
+  const dy = e.clientY - drag.startY;
+  if (!drag.moved && Math.hypot(dx, dy) > 8) {
+    drag.moved = true;
+    clearTimeout(drag.longPressTimer);
+    // If user drags without long-press and we're not in edit mode, ignore (treat as scroll)
+    if (!state.editMode && !drag.longPressTriggered) {
+      // allow swipe between pages
+      return;
+    }
+  }
+  if (drag.dragging) {
+    updateDrag(e);
+  } else if (state.editMode && drag.moved) {
+    beginDrag(e);
+  }
+}
+
+function beginDrag(e) {
+  if (!drag) return;
+  const el = drag.el;
+  const rect = el.getBoundingClientRect();
+  drag.offsetX = drag.startX - rect.left;
+  drag.offsetY = drag.startY - rect.top;
+
+  // Make a floating clone
+  el.classList.add('dragging');
+  el.style.position = 'fixed';
+  el.style.left = (e.clientX - drag.offsetX) + 'px';
+  el.style.top = (e.clientY - drag.offsetY) + 'px';
+  el.style.width = rect.width + 'px';
+  el.style.height = rect.height + 'px';
+  el.style.pointerEvents = 'none';
+  el.style.zIndex = 1000;
+
+  drag.dragging = true;
+}
+
+function updateDrag(e) {
+  if (!drag) return;
+  drag.el.style.left = (e.clientX - drag.offsetX) + 'px';
+  drag.el.style.top = (e.clientY - drag.offsetY) + 'px';
+
+  // Find target under cursor
+  drag.el.style.display = 'none';
+  const target = document.elementFromPoint(e.clientX, e.clientY);
+  drag.el.style.display = '';
+  const targetApp = target?.closest('.app, .folder-wrap, .page, .dock');
+
+  // Visual feedback for target
+  document.querySelectorAll('.app.target, .folder-wrap.target, .page.target, .dock.target')
+    .forEach(t => t.classList.remove('target'));
+
+  if (targetApp && targetApp !== drag.el) {
+    targetApp.classList.add('target');
+    drag.targetEl = targetApp;
+  } else {
+    drag.targetEl = null;
+  }
+
+  // Page swipe while dragging near edges
+  const vpRect = viewport.getBoundingClientRect();
+  if (e.clientX < vpRect.left + 40 && state.currentPage > 0) {
+    if (!drag.edgeTimer) {
+      drag.edgeTimer = setTimeout(() => {
+        goToPage(state.currentPage - 1);
+        drag.edgeTimer = null;
+      }, 250);
+    }
+  } else if (e.clientX > vpRect.right - 40 && state.currentPage < state.pages.length - 1) {
+    if (!drag.edgeTimer) {
+      drag.edgeTimer = setTimeout(() => {
+        goToPage(state.currentPage + 1);
+        drag.edgeTimer = null;
+      }, 250);
+    }
+  } else {
+    clearTimeout(drag.edgeTimer);
+    drag.edgeTimer = null;
+  }
+}
+
+function onPointerUp(e) {
+  if (!drag) return;
+  const el = drag.el;
+  clearTimeout(drag.longPressTimer);
+  clearTimeout(drag.edgeTimer);
+  el.releasePointerCapture?.(drag.pointerId);
+  el.removeEventListener('pointermove', onPointerMove);
+  el.removeEventListener('pointerup', onPointerUp);
+  el.removeEventListener('pointercancel', onPointerUp);
+
+  if (drag.dragging) {
+    finishDrop(e);
+  } else if (!drag.moved) {
+    // It was a tap
+    handleTap();
+  }
+  // cleanup
+  document.querySelectorAll('.target').forEach(t => t.classList.remove('target'));
+  drag = null;
+}
+
+function handleTap() {
+  if (!drag) return;
+  const el = drag.el;
+  if (state.editMode) {
+    // In edit mode: tap the delete button handled separately; tap app does nothing
+    return;
+  }
+  if (drag.isFolder) {
+    const info = drag.info;
+    if (info) openFolderView(info.pi, info.idx);
+  } else if (drag.isApp) {
+    const id = drag.id;
+    if (id) showToast(`Opening ${ICONS[id]?.label || id}…`);
+  } else if (el.dataset.folderItem != null) {
+    // inside folder
+    const f = state.openFolder;
+    const folder = state.pages[f.pi][f.idx];
+    const item = folder.items[+el.dataset.folderItem];
+    showToast(`Opening ${ICONS[item.id]?.label || item.id}…`);
+  }
+}
+
+function finishDrop(e) {
+  const el = drag.el;
+  // Restore styles
+  el.classList.remove('dragging');
+  el.style.position = '';
+  el.style.left = '';
+  el.style.top = '';
+  el.style.width = '';
+  el.style.height = '';
+  el.style.pointerEvents = '';
+  el.style.zIndex = '';
+  el.style.display = '';
+
+  const source = drag.info;
+  if (!source) return;
+
+  const target = drag.targetEl;
+  if (!target) {
+    // Drop on empty area of current page → move to end of page
+    if (source.zone === 'page') {
+      // already there, do nothing
+    } else if (source.zone === 'dock') {
+      // dragged from dock to empty page area
+      const item = state.dock[source.idx];
+      state.dock.splice(source.idx, 1);
+      state.pages[state.currentPage].push(item);
+      showToast('Moved to home screen');
+    }
+    render();
+    return;
+  }
+
+  const targetInfo = findSlotInfo(target) || {};
+  const targetIsFolder = target.classList.contains('folder-wrap');
+  const sourceItem = source.zone === 'page'
+    ? state.pages[source.pi][source.idx]
+    : source.zone === 'dock'
+      ? state.dock[source.idx]
+      : null;
+
+  if (!sourceItem) { render(); return; }
+
+  // Case 1: drop app onto another app in page → create folder
+  if (source.zone === 'page'
+      && targetInfo.zone === 'page'
+      && !targetIsFolder
+      && !(source.pi === targetInfo.pi && source.idx === targetInfo.idx)) {
+    const targetItem = state.pages[targetInfo.pi][targetInfo.idx];
+    if (targetItem.type === 'app') {
+      // create folder
+      const folder = {
+        type: 'folder',
+        name: 'Folder',
+        items: [
+          { id: targetItem.id },
+          { id: sourceItem.id }
+        ]
+      };
+      // remove source first (higher idx first)
+      const [maxPi, maxIdx] = source.pi > targetInfo.pi
+        ? [source.pi, source.idx]
+        : (source.pi === targetInfo.pi
+            ? (source.idx > targetInfo.idx ? [source.pi, source.idx] : [source.pi, source.idx])
+            : [targetInfo.pi, targetInfo.idx]);
+      // simpler: remove source from its location
+      state.pages[source.pi].splice(source.idx, 1);
+      // find target's new idx (might have shifted if same page)
+      let newTargetIdx = targetInfo.idx;
+      if (source.pi === targetInfo.pi && source.idx < targetInfo.idx) {
+        newTargetIdx = targetInfo.idx - 1;
+      }
+      state.pages[targetInfo.pi][newTargetIdx] = folder;
+      showToast('Folder created');
+      render();
+      return;
+    }
+  }
+
+  // Case 2: drop app onto folder → add to folder
+  if (source.zone === 'page' && targetIsFolder) {
+    const folder = state.pages[targetInfo.pi][targetInfo.idx];
+    if (folder && folder.type === 'folder' && folder.items.length < 12) {
+      folder.items.push({ id: sourceItem.id });
+      state.pages[source.pi].splice(source.idx, 1);
+      showToast(`Added to ${folder.name}`);
+      render();
+      return;
+    }
+  }
+
+  // Case 3: swap positions on same page
+  if (source.zone === 'page' && targetInfo.zone === 'page'
+      && source.pi === targetInfo.pi) {
+    const tmp = state.pages[source.pi][source.idx];
+    state.pages[source.pi][source.idx] = state.pages[targetInfo.pi][targetInfo.idx];
+    state.pages[targetInfo.pi][targetInfo.idx] = tmp;
+    render();
+    return;
+  }
+
+  // Case 4: move between pages (page → page)
+  if (source.zone === 'page' && targetInfo.zone === 'page'
+      && source.pi !== targetInfo.pi) {
+    state.pages[source.pi].splice(source.idx, 1);
+    // insert at target idx
+    state.pages[targetInfo.pi].splice(targetInfo.idx, 0, sourceItem);
+    // ensure not exceeding page size; overflow to next page
+    if (state.pages[targetInfo.pi].length > PAGE_SIZE) {
+      const overflow = state.pages[targetInfo.pi].splice(PAGE_SIZE);
+      if (state.pages[targetInfo.pi+1]) {
+        state.pages[targetInfo.pi+1].unshift(...overflow);
+      } else {
+        state.pages.splice(targetInfo.pi+1, 0, overflow);
+      }
+    }
+    goToPage(targetInfo.pi);
+    render();
+    return;
+  }
+
+  // Case 5: dock ↔ page
+  if (source.zone === 'dock' && targetInfo.zone === 'page') {
+    state.dock.splice(source.idx, 1);
+    state.pages[targetInfo.pi].splice(targetInfo.idx, 0, sourceItem);
+    if (state.pages[targetInfo.pi].length > PAGE_SIZE) {
+      const overflow = state.pages[targetInfo.pi].splice(PAGE_SIZE);
+      state.pages.splice(targetInfo.pi+1, 0, overflow);
+    }
+    goToPage(targetInfo.pi);
+    render();
+    return;
+  }
+  if (source.zone === 'page' && targetInfo.zone === 'dock') {
+    if (state.dock.length >= 4) {
+      // swap
+      const tmp = state.dock[targetInfo.idx];
+      state.pages[source.pi].splice(source.idx, 1);
+      state.pages[source.pi].splice(source.idx, 0, tmp);
+      state.dock[targetInfo.idx] = sourceItem;
+    } else {
+      state.pages[source.pi].splice(source.idx, 1);
+      state.dock.splice(targetInfo.idx, 0, sourceItem);
+    }
+    render();
+    return;
+  }
+  if (source.zone === 'dock' && targetInfo.zone === 'dock') {
+    const tmp = state.dock[source.idx];
+    state.dock[source.idx] = state.dock[targetInfo.idx];
+    state.dock[targetInfo.idx] = tmp;
+    render();
+    return;
+  }
+
+  render();
+}
+
+/* ============================================================
+   Delete button click handler (event delegation)
+   ============================================================ */
+document.addEventListener('click', (e) => {
+  const del = e.target.closest('.del');
+  if (!del) return;
+  e.stopPropagation();
+  const appEl = del.closest('.app, .folder-wrap');
+  if (!appEl) return;
+
+  if (appEl.dataset.folderItem != null) {
+    deleteFromFolder(+appEl.dataset.folderItem);
+    return;
+  }
+  const info = findSlotInfo(appEl);
+  if (!info) return;
+  if (info.zone === 'page') deleteFromPage(info.pi, info.idx);
+  else if (info.zone === 'dock') deleteFromDock(info.idx);
+});
+
+/* ============================================================
+   Page swipe (when not in edit mode)
+   ============================================================ */
+let swipe = null;
+viewport.addEventListener('pointerdown', (e) => {
+  if (state.editMode) return;
+  if (e.target.closest('.app, .folder-wrap')) return;
+  swipe = {
+    startX: e.clientX,
+    startY: e.clientY,
+    moved: false,
+  };
+});
+viewport.addEventListener('pointermove', (e) => {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.startX;
+  const dy = e.clientY - swipe.startY;
+  if (!swipe.moved && Math.hypot(dx, dy) > 10) {
+    swipe.moved = true;
+  }
+  if (swipe.moved) {
+    const pct = (dx / viewport.offsetWidth) * 100;
+    pagesEl.style.transition = 'none';
+    pagesEl.style.transform = `translateX(calc(-${state.currentPage * 100}% + ${pct}%))`;
+  }
+});
+viewport.addEventListener('pointerup', (e) => {
+  if (!swipe) return;
+  pagesEl.style.transition = '';
+  if (swipe.moved) {
+    const dx = e.clientX - swipe.startX;
+    if (dx < -50 && state.currentPage < state.pages.length - 1) {
+      goToPage(state.currentPage + 1);
+    } else if (dx > 50 && state.currentPage > 0) {
+      goToPage(state.currentPage - 1);
+    } else {
+      goToPage(state.currentPage);
+    }
+  }
+  swipe = null;
+});
+
+/* ============================================================
+   Search filter
+   ============================================================ */
+searchInput.addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.app').forEach(el => {
+    if (!q) {
+      el.style.opacity = '';
+      return;
+    }
+    const label = ICONS[el.dataset.id]?.label?.toLowerCase() || '';
+    el.style.opacity = label.includes(q) ? '1' : '0.15';
+  });
+});
+
+/* ============================================================
+   Clock
+   ============================================================ */
+function updateClock() {
+  const d = new Date();
+  let h = d.getHours();
+  const m = d.getMinutes().toString().padStart(2,'0');
+  h = h % 12 || 12;
+  document.getElementById('clock').textContent = `${h}:${m}`;
+}
+updateClock();
+setInterval(updateClock, 30000);
+
+/* ============================================================
+   First-run hint
+   ============================================================ */
+setTimeout(() => showHint('Long-press an app to edit'), 800);
+
+/* Initial render */
+render();
+</script>
+</body>
+</html>
