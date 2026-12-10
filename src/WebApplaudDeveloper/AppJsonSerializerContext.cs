@@ -11,6 +11,7 @@ namespace WebApplaudDeveloper {
 	[JsonSerializable(typeof(bool))]
 	[JsonSerializable(typeof(ShareContent))]
 	[JsonSerializable(typeof(ShareModel))]
+	[JsonSerializable(typeof(List<FolderRootShortModel>))]
 	[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 	internal partial class AppJsonSerializerContext : JsonSerializerContext
 	{

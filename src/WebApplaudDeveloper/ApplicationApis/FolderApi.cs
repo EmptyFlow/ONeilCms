@@ -1,89 +1,101 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using WebApplaudDeveloper.Models;
 
-namespace WebApplaudDeveloper.ApplicationApis
-{
+namespace WebApplaudDeveloper.ApplicationApis {
 
-	public static class FolderApi
-	{
+	public static class FolderApi {
 
-		public static void RegisterRoutes(WebApplication app, HashSet<string> folderRoots)
-		{
-			app.MapGet($"folderroots", (HttpContext httpContext) =>
-			{
-				if (folderRoots.Count != 0)
-				{
-					var roots = string.Join(',', folderRoots.Select(a => $"\"{a}\""));
-					return Results.Content($"[{roots}]", contentType: "application/json");
+		public static void RegisterRoutes(WebApplication app, string dataRoot) {
+			var commonFolder = Path.Combine(dataRoot, "common");
+			var appsFolder = Path.Combine(dataRoot, "apps");
+
+			if (!Directory.Exists(commonFolder)) Directory.CreateDirectory(commonFolder);
+			if (!Directory.Exists(appsFolder)) Directory.CreateDirectory(appsFolder);
+
+			var commonFolderModel = new FolderRootShortModel { Identifier = commonFolder, Title = "Common Folder", Tags = ["common"] };
+
+			var appFolderModels = new Dictionary<string, FolderRootShortModel>();
+			foreach (var appId in AppApis.GetAppIds()) {
+				var appPath = Path.Combine(appsFolder, appId);
+				if (!Directory.Exists(appPath)) Directory.CreateDirectory(appPath);
+
+				appFolderModels.Add(appId, new FolderRootShortModel { Identifier = appId, Title = "App Folder", Tags = ["app"] });
+			}
+
+			app.MapGet($"folderroots", (HttpContext httpContext, string appId) => {
+				var roots = new List<FolderRootShortModel> { commonFolderModel };
+				if (!appFolderModels.ContainsKey(appId)) return Results.BadRequest();
+
+				roots.Add(appFolderModels[appId]);
+
+				return Results.Json(roots, AppJsonSerializerContext.Default);
+			});
+			app.MapGet($"folderitems", (HttpContext httpContext, [FromQuery] string rootId, [FromQuery] string? id = default) => {
+				var root = GetFolderRoot(rootId);
+				if (root is null) return Results.NotFound();
+
+				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
+
+				//get root common folder
+				if (string.IsNullOrEmpty(id)) {
+					var directory = new DirectoryInfo(rootPath);
+					var files = directory.GetFiles()
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
+						.ToArray();
+					var folders = directory.GetDirectories()
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
+						.ToArray();
+					return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
 				}
-				else
-				{
-					return Results.Content("[]", contentType: "application/json");
+				else {
+					var subPath = Path.Combine(rootPath, id);
+					if (!Directory.Exists(subPath)) Results.NotFound();
+
+					var directory = new DirectoryInfo(subPath);
+					var files = directory.GetFiles()
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
+						.ToArray();
+					var folders = directory.GetDirectories()
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
+						.ToArray();
+					return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
 				}
 			});
-			app.MapGet($"folderitems", (HttpContext httpContext, [FromQuery] string rootId, [FromQuery] string? id = default) =>
-			{
-				if (folderRoots.TryGetValue(rootId, out var rootItem))
-				{
-					var rootPath = rootItem + "/";
+			app.MapGet($"file", (HttpContext httpContext, [FromQuery] string rootId, [FromQuery] string id) => {
+				var root = GetFolderRoot(rootId);
+				if (root is null) return Results.NotFound();
 
-					//get root common folder
-					if (string.IsNullOrEmpty(id))
-					{
-						var directory = new DirectoryInfo(rootPath);
-						var files = directory.GetFiles()
-							.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
-							.ToArray();
-						var folders = directory.GetDirectories()
-							.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
-							.ToArray();
-						return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
-					}
-					else
-					{
-						var subPath = Path.Combine(rootPath, id);
-						if (!Directory.Exists(subPath)) Results.NotFound();
+				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
 
-						var directory = new DirectoryInfo(subPath);
-						var files = directory.GetFiles()
-							.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
-							.ToArray();
-						var folders = directory.GetDirectories()
-							.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
-							.ToArray();
-						return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
-					}
-				}
+				var filePath = Path.Combine(rootPath, id);
+				if (!File.Exists(filePath)) return Results.NotFound();
 
-				return Results.NotFound();
-			});
-			app.MapGet($"file", (HttpContext httpContext, [FromQuery] string rootId, [FromQuery] string id) =>
-			{
-				if (folderRoots.TryGetValue(rootId, out var rootItem))
-				{
-					var filePath = Path.Combine(rootItem, id);
-					if (!File.Exists(filePath)) return Results.NotFound();
+				var mimeType = FolderInitiator.GetMimeTypeForFileExtension(filePath);
+				var fileName = Path.GetFileName(filePath);
 
-					var mimeType = FolderInitiator.GetMimeTypeForFileExtension(filePath);
-					var fileName = Path.GetFileName(filePath);
-
-					var stream = File.OpenRead(filePath);
-					return Results.File(stream, contentType: mimeType, enableRangeProcessing: true, fileDownloadName: fileName);
-				}
-
-				return Results.NotFound();
+				var stream = File.OpenRead(filePath);
+				return Results.File(stream, contentType: mimeType, enableRangeProcessing: true, fileDownloadName: fileName);
 			});
 			app.MapPost($"settextcontext", async (HttpContext httpContext, [FromQuery] string rootId, [FromQuery] string id, [FromBody] string content, CancellationToken cancellationToken) => {
-				if (folderRoots.TryGetValue(rootId, out var rootItem)) {
-					var filePath = Path.Combine(rootItem, id);
-					if (!File.Exists(filePath)) return Results.NotFound();
+				var root = GetFolderRoot(rootId);
+				if (root is null) return Results.NotFound();
 
-					await File.WriteAllTextAsync(filePath, content, cancellationToken);
-					return Results.Content("true", contentType: "application/json");
-				}
+				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
 
-				return Results.Content("false", contentType: "application/json");
+				var filePath = Path.Combine(rootPath, id);
+				if (!File.Exists(filePath)) return Results.NotFound();
+
+				await File.WriteAllTextAsync(filePath, content, cancellationToken);
+				return Results.Content("true", contentType: "application/json");
 			});
+
+			FolderRootShortModel? GetFolderRoot(string identifier) {
+				if (commonFolderModel.Identifier == identifier) return commonFolderModel;
+
+				if (appFolderModels.ContainsKey(identifier)) return appFolderModels[identifier];
+
+				return null;
+			}
 		}
 
 	}

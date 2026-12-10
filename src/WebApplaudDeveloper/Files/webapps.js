@@ -40,16 +40,16 @@
 			return await response.json();
 		},
 		//FileSystem
-		getFolderRoots: async function () {
-			const response = await fetch(`/folderroots`);
+		getFolderRoots: async function (appId) {
+			const response = await fetch(`/folderroots?appid=${appId || appIdentifier}`);
 			return await response.json();
 		},
 		getFolderItems: async function (rootId, id) {
 			const response = await fetch(`/folderitems?rootid=${rootId}&id=${id}`);
 			return await response.json();
 		},
-		getFileUrl: function (id) {
-			return Promise.resolve(`/file?id=${id}`);
+		getFileUrl: function (rootId, id) {
+			return Promise.resolve(`/file?rootid=${rootId}&id=${id}`);
 		},
 		setTextFileContent: async function (rootid, id, content) {
 			const response = await fetch(`/settextcontext?rootid=${rootid}&id=${id}`, {

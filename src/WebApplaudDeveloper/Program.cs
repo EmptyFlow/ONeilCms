@@ -27,7 +27,7 @@ app.Urls.Add("http://localhost:8181");
 
 await AppApis.Initialize(app, 8181);
 
-FolderApi.RegisterRoutes(app, [GlobalConfig.DataPath]);
+FolderApi.RegisterRoutes(app, GlobalConfig.DataPath);
 AppApis.RegisterRoutes(app);
 
 app.Run();

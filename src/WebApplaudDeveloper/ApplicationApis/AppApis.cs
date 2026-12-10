@@ -118,6 +118,12 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			return app.Id;
 		}
 
+		internal static IEnumerable<string> GetAppIds() {
+			if (m_internal is null) throw new Exception("m_internal is null");
+
+			return m_internal.Apps.Select(a => a.LocalId);
+		}
+
 		internal static AppModel? GetDrawerApp() => m_internal?.Apps.FirstOrDefault();
 
 	}

@@ -123,6 +123,24 @@
 				</div>
 			</div>
 		</div>
+		<div class="flex-column">
+			<div class="header-text">File Access</div>
+			<div>
+				<select v-model="folderRootApp">
+					<option v-for="(app, index) in applications" :value="app.identifier" :key="index">{{ app.title }}</option>
+				</select>
+			</div>
+			<div class="flex-column">
+				<div class="flex-column">
+					<button @click="getAppFolderRoots()" :disabled="!folderRoot">Get Folder Roots</button>
+					<select v-if="folderRoots.length" v-model="folderRoots">
+						<option v-for="(folderRoot, index) in folderRoots" :value="folderRoot.identifier" :key="folderRoot.identifier">
+							{{ folderRoot.title }}
+						</option>
+					</select>
+				</div>
+			</div>
+		</div>
 	</div>
 </div>
 <script type="module">
@@ -141,6 +159,8 @@
 			const getKVKey = ref(null);
 			const getKVValue = ref(null);
 			const deleteKVKey = ref(null);
+			const folderRoots = ref([]);
+			const folderRootApp = ref(null);
 			
 			async function getAllApplication() {
 				applications.value = await webAppApi.getApps();
@@ -172,6 +192,10 @@
 				shareError.value = result.complete ? '' : result.message;
 			}
 
+			async function getAppFolderRoots(appId) {
+				folderRoots.value = await webAppApi.getFolderRoots(folderRootApp.identifier);
+			}
+
 			getAllApplication();
 		
 			return {
@@ -186,6 +210,8 @@
 				getKVKey,
 				getKVValue,
 				deleteKVKey,
+				folderRoots,
+				folderRootApp,
 				openApp,
 				closeApp,
 				setKV,
