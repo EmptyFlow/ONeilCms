@@ -30,8 +30,8 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 				return Results.Json(roots, AppJsonSerializerContext.Default);
 			});
-			app.MapGet($"folderitems", (HttpContext httpContext, [FromQuery] string rootId, [FromQuery] string? id = default) => {
-				var root = GetFolderRoot(rootId);
+			app.MapGet($"folderitems", (HttpContext httpContext, [FromQuery] string appId, [FromQuery] string rootId, [FromQuery] string? id = default) => {
+				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
 				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
@@ -40,10 +40,10 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				if (string.IsNullOrEmpty(id)) {
 					var directory = new DirectoryInfo(rootPath);
 					var files = directory.GetFiles()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = a.Length })
 						.ToArray();
 					var folders = directory.GetDirectories()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = files.Any() ? files.Sum(b => b.Size) : 0 })
 						.ToArray();
 					return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
 				}
@@ -53,16 +53,16 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 					var directory = new DirectoryInfo(subPath);
 					var files = directory.GetFiles()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = a.Length })
 						.ToArray();
 					var folders = directory.GetDirectories()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, "") })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = files.Any() ? files.Sum(b => b.Size) : 0 })
 						.ToArray();
 					return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
 				}
 			});
-			app.MapGet($"file", (HttpContext httpContext, [FromQuery] string rootId, [FromQuery] string id) => {
-				var root = GetFolderRoot(rootId);
+			app.MapGet($"file", (HttpContext httpContext, [FromQuery] string appId, [FromQuery] string rootId, [FromQuery] string id) => {
+				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
 				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
@@ -76,8 +76,8 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var stream = File.OpenRead(filePath);
 				return Results.File(stream, contentType: mimeType, enableRangeProcessing: true, fileDownloadName: fileName);
 			});
-			app.MapPost($"settextcontext", async (HttpContext httpContext, [FromQuery] string rootId, [FromQuery] string id, [FromBody] string content, CancellationToken cancellationToken) => {
-				var root = GetFolderRoot(rootId);
+			app.MapPost($"settextcontext", async (HttpContext httpContext, [FromQuery] string appId, [FromQuery] string rootId, [FromQuery] string id, [FromBody] string content, CancellationToken cancellationToken) => {
+				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
 				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
@@ -89,10 +89,12 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				return Results.Content("true", contentType: "application/json");
 			});
 
-			FolderRootShortModel? GetFolderRoot(string identifier) {
+			FolderRootShortModel? GetFolderRoot(string identifier, string appId) {
 				if (commonFolderModel.Identifier == identifier) return commonFolderModel;
 
-				if (appFolderModels.ContainsKey(identifier)) return appFolderModels[identifier];
+				if (appFolderModels.TryGetValue(appId, out var appFolder)) {
+					if (appFolder.Identifier == identifier) return appFolder;
+				}
 
 				return null;
 			}

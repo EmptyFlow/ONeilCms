@@ -126,14 +126,16 @@
 		<div class="flex-column">
 			<div class="header-text">File Access</div>
 			<div>
-				<select v-model="folderRootApp">
-					<option v-for="(app, index) in applications" :value="app.identifier" :key="index">{{ app.title }}</option>
+				<select v-model="folderRootApp" @change="clearFolderRoots()">
+					<option v-for="(app, index) in applications" :value="app.identifier" :key="index">
+						{{ app.title }}
+					</option>
 				</select>
 			</div>
 			<div class="flex-column">
 				<div class="flex-column">
-					<button @click="getAppFolderRoots()" :disabled="!folderRoot">Get Folder Roots</button>
-					<select v-if="folderRoots.length" v-model="folderRoots">
+					<button @click="getAppFolderRoots()" :disabled="!folderRootApp">Get Folder Roots</button>
+					<select v-if="folderRoots.length" v-model="selectedFolderRoot">
 						<option v-for="(folderRoot, index) in folderRoots" :value="folderRoot.identifier" :key="folderRoot.identifier">
 							{{ folderRoot.title }}
 						</option>
@@ -160,6 +162,10 @@
 			const getKVValue = ref(null);
 			const deleteKVKey = ref(null);
 			const folderRoots = ref([]);
+			const selectedFolderRoot = ref(null);
+			const selectedFolder = ref(null);
+			const currentFolders = ref([]);
+			const currentFiles = ref([]);
 			const folderRootApp = ref(null);
 			
 			async function getAllApplication() {
@@ -196,6 +202,16 @@
 				folderRoots.value = await webAppApi.getFolderRoots(folderRootApp.identifier);
 			}
 
+			async function getFolderItems(appId) {
+
+			}
+
+			function clearFolderRoots() {
+				selectedFolder.value = null;
+				selectedFolderRoot.value = null;
+				folderRoots.value = [];
+			}
+
 			getAllApplication();
 		
 			return {
@@ -212,12 +228,18 @@
 				deleteKVKey,
 				folderRoots,
 				folderRootApp,
+				selectedFolderRoot,
+				selectedFolder,
+				currentFolders,
+				currentFiles,
 				openApp,
 				closeApp,
 				setKV,
 				getKV,
 				deleteKV,
-				runShareApp
+				runShareApp,
+				getAppFolderRoots,
+				clearFolderRoots
 			};
 		}
 	});
