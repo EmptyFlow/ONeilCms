@@ -12,7 +12,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			if (!Directory.Exists(commonFolder)) Directory.CreateDirectory(commonFolder);
 			if (!Directory.Exists(appsFolder)) Directory.CreateDirectory(appsFolder);
 
-			var commonFolderModel = new FolderRootShortModel { Identifier = commonFolder, Title = "Common Folder", Tags = ["common"] };
+			var commonFolderModel = new FolderRootShortModel { Identifier = "common", Title = "Common Folder", Tags = ["common"] };
 
 			var appFolderModels = new Dictionary<string, FolderRootShortModel>();
 			foreach (var appId in AppApis.GetAppIds()) {
@@ -34,7 +34,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, "apps", root.Identifier) + "/" : commonFolder + "/";
 
 				//get root common folder
 				if (string.IsNullOrEmpty(id)) {
@@ -43,7 +43,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = a.Length })
 						.ToArray();
 					var folders = directory.GetDirectories()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = files.Any() ? files.Sum(b => b.Size) : 0 })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = 0 })
 						.ToArray();
 					return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
 				}

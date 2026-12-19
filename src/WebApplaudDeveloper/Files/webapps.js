@@ -44,8 +44,8 @@
 			const response = await fetch(`/folderroots?appid=${appId || appIdentifier}`);
 			return await response.json();
 		},
-		getFolderItems: async function (rootId, id) {
-			const response = await fetch(`/folderitems?rootid=${rootId}&id=${id}`);
+		getFolderItems: async function (rootId, id, appId) {
+			const response = await fetch(`/folderitems?rootid=${rootId}&appid=${appId}` + (!id ? '' : `&id=${id}`));
 			return await response.json();
 		},
 		getFileUrl: function (rootId, id) {
