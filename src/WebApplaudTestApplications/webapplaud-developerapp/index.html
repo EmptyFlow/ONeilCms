@@ -142,7 +142,7 @@
 					</select>
 					<div>
 						<div v-for="(currentFolder, index) in currentFolders">
-							{{ currentFolder.name }}
+							<a href="" @click.stop.prevent="selectFolder(currentFolder.id)">{{ currentFolder.name }}</a>
 						</div>
 						<div v-for="(currentFile, index) in currentFiles">
 							{{ currentFile.name }}
@@ -177,6 +177,13 @@
 			const currentFiles = ref([]);
 			const folderRootApp = ref(null);
 			
+			async function selectFolder(identifier) {
+				debugger
+				selectedFolder.value = identifier;
+
+				await getFolderItems(identifier);
+			}
+
 			async function getAllApplication() {
 				applications.value = await webAppApi.getApps();
 			}
@@ -258,7 +265,8 @@
 				runShareApp,
 				getAppFolderRoots,
 				clearFolderRoots,
-				loadRootFolder
+				loadRootFolder,
+				selectFolder
 			};
 		}
 	});

@@ -6,8 +6,8 @@ namespace WebApplaudDeveloper.ApplicationApis {
 	public static class FolderApi {
 
 		public static void RegisterRoutes(WebApplication app, string dataRoot) {
-			var commonFolder = Path.Combine(dataRoot, "common");
-			var appsFolder = Path.Combine(dataRoot, "apps");
+			var commonFolder = Path.Combine(dataRoot, "common").Replace("\\","/");
+			var appsFolder = Path.Combine(dataRoot, "apps").Replace("\\", "/");
 
 			if (!Directory.Exists(commonFolder)) Directory.CreateDirectory(commonFolder);
 			if (!Directory.Exists(appsFolder)) Directory.CreateDirectory(appsFolder);
@@ -40,10 +40,10 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				if (string.IsNullOrEmpty(id)) {
 					var directory = new DirectoryInfo(rootPath);
 					var files = directory.GetFiles()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = a.Length })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace("\\", "/").Replace(rootPath, ""), Size = a.Length })
 						.ToArray();
 					var folders = directory.GetDirectories()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = 0 })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace("\\","/").Replace(rootPath, ""), Size = 0 })
 						.ToArray();
 					return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
 				}
