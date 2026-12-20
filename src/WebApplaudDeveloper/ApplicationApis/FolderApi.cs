@@ -6,7 +6,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 	public static class FolderApi {
 
 		public static void RegisterRoutes(WebApplication app, string dataRoot) {
-			var commonFolder = Path.Combine(dataRoot, "common").Replace("\\","/");
+			var commonFolder = Path.Combine(dataRoot, "common").Replace("\\", "/");
 			var appsFolder = Path.Combine(dataRoot, "apps").Replace("\\", "/");
 
 			if (!Directory.Exists(commonFolder)) Directory.CreateDirectory(commonFolder);
@@ -30,6 +30,20 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 				return Results.Json(roots, AppJsonSerializerContext.Default);
 			});
+			app.MapGet($"getparentfolder", ([FromQuery] string appId, [FromQuery] string rootId, [FromQuery] string id) => {
+				if (string.IsNullOrEmpty(id)) return Results.BadRequest();
+
+				var root = GetFolderRoot(rootId, appId);
+				if (root is null) return Results.NotFound();
+
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, "apps", root.Identifier) + "/" : commonFolder + "/";
+				var fullPath = Path.Combine(rootPath, id).Replace("/", "\\");
+
+				var index = fullPath.LastIndexOf('/');
+				var parentFolder = fullPath.Substring(index);
+
+				return Results.Json(new FolderItemModel { Name = parentFolder.Replace(rootPath, ""), Id = parentFolder, Size = 0 }, AppJsonSerializerContext.Default);
+			});
 			app.MapGet($"folderitems", (HttpContext httpContext, [FromQuery] string appId, [FromQuery] string rootId, [FromQuery] string? id = default) => {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
@@ -43,7 +57,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace("\\", "/").Replace(rootPath, ""), Size = a.Length })
 						.ToArray();
 					var folders = directory.GetDirectories()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace("\\","/").Replace(rootPath, ""), Size = 0 })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace("\\", "/").Replace(rootPath, ""), Size = 0 })
 						.ToArray();
 					return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
 				}

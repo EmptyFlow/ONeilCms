@@ -48,6 +48,10 @@
 			const response = await fetch(`/folderitems?rootid=${rootId}&appid=${appId}` + (!id ? '' : `&id=${id}`));
 			return await response.json();
 		},
+		getParentFolder: async function (rootId, id, appId) {
+			const response = await fetch(`/getparentfolder?rootid=${rootId}&appid=${appId}&id=${id}`);
+			return await response.json();
+		},
 		getFileUrl: function (rootId, id) {
 			return Promise.resolve(`/file?rootid=${rootId}&id=${id}`);
 		},
