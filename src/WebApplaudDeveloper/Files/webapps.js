@@ -45,11 +45,11 @@
 			return await response.json();
 		},
 		getFolderItems: async function (rootId, id, appId) {
-			const response = await fetch(`/folderitems?rootid=${rootId}&appid=${appId}` + (!id ? '' : `&id=${id}`));
+			const response = await fetch(`/folderitems?rootid=${rootId}&appid=${appId || appIdentifier}` + (!id ? '' : `&id=${id}`));
 			return await response.json();
 		},
 		getParentFolder: async function (rootId, id, appId) {
-			const response = await fetch(`/getparentfolder?rootid=${rootId}&appid=${appId}&id=${id}`);
+			const response = await fetch(`/getparentfolder?rootid=${rootId}&appid=${appId || appIdentifier}&id=${id}`);
 			return await response.json();
 		},
 		getFileUrl: function (rootId, id) {

@@ -136,11 +136,12 @@
 				<div class="flex-column">
 					<button @click="getAppFolderRoots()" :disabled="!folderRootApp">Get Folder Roots</button>
 					<select v-if="folderRoots.length" v-model="selectedFolderRoot" @change="loadRootFolder()">
-						<option v-for="(folderRoot, index) in folderRoots" :value="folderRoot.identifier" :key="folderRoot.identifier">
-							{{ folderRoot.title }}
+						<option v-for="(folderRoot, index) in folderRoots" :value="folderRoot.id" :key="folderRoot.id">
+							{{ folderRoot.name }}
 						</option>
 					</select>
 					<div>
+						<a v-if="selectedFolder" href="" @click.stop.prevent="selectFolder(currentParentFolder)">..</a>
 						<div v-for="(currentFolder, index) in currentFolders">
 							<a href="" @click.stop.prevent="selectFolder(currentFolder.id)">{{ currentFolder.name }}</a>
 						</div>
@@ -174,14 +175,16 @@
 			const selectedFolderRoot = ref(null);
 			const selectedFolder = ref(null);
 			const currentFolders = ref([]);
+			const currentParentFolder = ref(null);
 			const currentFiles = ref([]);
 			const folderRootApp = ref(null);
 			
-			async function selectFolder(identifier) {
-				debugger
-				selectedFolder.value = identifier;
+			async function selectFolder(id) {
+				currentParentFolder.value = await webAppApi.getParentFolder(selectedFolderRoot.value, id, folderRootApp.value);
 
-				await getFolderItems(identifier);
+				selectedFolder.value = id;
+
+				await getFolderItems(id);
 			}
 
 			async function getAllApplication() {
@@ -257,6 +260,7 @@
 				selectedFolder,
 				currentFolders,
 				currentFiles,
+				currentParentFolder,
 				openApp,
 				closeApp,
 				setKV,

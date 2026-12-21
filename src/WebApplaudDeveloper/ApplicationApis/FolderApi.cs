@@ -12,14 +12,14 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			if (!Directory.Exists(commonFolder)) Directory.CreateDirectory(commonFolder);
 			if (!Directory.Exists(appsFolder)) Directory.CreateDirectory(appsFolder);
 
-			var commonFolderModel = new FolderRootShortModel { Identifier = "common", Title = "Common Folder", Tags = ["common"] };
+			var commonFolderModel = new FolderRootShortModel { Id = "common", Name = "Common Folder", Tags = ["common"] };
 
 			var appFolderModels = new Dictionary<string, FolderRootShortModel>();
 			foreach (var appId in AppApis.GetAppIds()) {
 				var appPath = Path.Combine(appsFolder, appId);
 				if (!Directory.Exists(appPath)) Directory.CreateDirectory(appPath);
 
-				appFolderModels.Add(appId, new FolderRootShortModel { Identifier = appId, Title = "App Folder", Tags = ["app"] });
+				appFolderModels.Add(appId, new FolderRootShortModel { Id = appId, Name = "App Folder", Tags = ["app"] });
 			}
 
 			app.MapGet($"folderroots", (HttpContext httpContext, string appId) => {
@@ -36,11 +36,13 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, "apps", root.Identifier) + "/" : commonFolder + "/";
-				var fullPath = Path.Combine(rootPath, id).Replace("/", "\\");
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, "apps", root.Id) : commonFolder;
+				var fullPath = Path.Combine(rootPath, id).Replace("\\", "/");
 
 				var index = fullPath.LastIndexOf('/');
-				var parentFolder = fullPath.Substring(index);
+				var parentFolder = fullPath.Substring(0, index);
+
+				if (parentFolder == rootPath) return Results.Content("null", "application/json");
 
 				return Results.Json(new FolderItemModel { Name = parentFolder.Replace(rootPath, ""), Id = parentFolder, Size = 0 }, AppJsonSerializerContext.Default);
 			});
@@ -48,7 +50,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, "apps", root.Identifier) + "/" : commonFolder + "/";
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, "apps", root.Id) + "/" : commonFolder + "/";
 
 				//get root common folder
 				if (string.IsNullOrEmpty(id)) {
@@ -79,7 +81,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
+				var rootPath = Path.Combine(appsFolder, "apps", root.Id) + "/";
 
 				var filePath = Path.Combine(rootPath, id);
 				if (!File.Exists(filePath)) return Results.NotFound();
@@ -94,7 +96,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = Path.Combine(appsFolder, "apps", root.Identifier) + "/";
+				var rootPath = Path.Combine(appsFolder, "apps", root.Id) + "/";
 
 				var filePath = Path.Combine(rootPath, id);
 				if (!File.Exists(filePath)) return Results.NotFound();
@@ -104,10 +106,10 @@ namespace WebApplaudDeveloper.ApplicationApis {
 			});
 
 			FolderRootShortModel? GetFolderRoot(string identifier, string appId) {
-				if (commonFolderModel.Identifier == identifier) return commonFolderModel;
+				if (commonFolderModel.Id == identifier) return commonFolderModel;
 
 				if (appFolderModels.TryGetValue(appId, out var appFolder)) {
-					if (appFolder.Identifier == identifier) return appFolder;
+					if (appFolder.Id == identifier) return appFolder;
 				}
 
 				return null;
