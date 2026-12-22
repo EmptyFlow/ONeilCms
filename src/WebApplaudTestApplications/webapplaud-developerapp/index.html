@@ -180,8 +180,12 @@
 			const folderRootApp = ref(null);
 			
 			async function selectFolder(id) {
-				const result = await webAppApi.getParentFolder(selectedFolderRoot.value, id, folderRootApp.value);
-				currentParentFolder.value = result ? result.id : null;
+				if (id) {
+					const result = await webAppApi.getParentFolder(selectedFolderRoot.value, id, folderRootApp.value);
+					currentParentFolder.value = result ? result.id : null;
+				} else {
+					currentParentFolder.value = null;
+				}
 
 				selectedFolder.value = id;
 

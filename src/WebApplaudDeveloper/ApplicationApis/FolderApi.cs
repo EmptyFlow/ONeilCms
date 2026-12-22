@@ -36,10 +36,13 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, "apps", root.Id) : commonFolder;
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, root.Id).Replace("\\", "/") : commonFolder;
 				var fullPath = Path.Combine(rootPath, id).Replace("\\", "/");
+				if (!Directory.Exists(fullPath)) return Results.Content("null", "application/json");
 
 				var index = fullPath.LastIndexOf('/');
+				if (fullPath == rootPath) return Results.Content("null", "application/json");
+
 				var parentFolder = fullPath.Substring(0, index);
 
 				if (parentFolder == rootPath) return Results.Content("null", "application/json");
@@ -69,10 +72,10 @@ namespace WebApplaudDeveloper.ApplicationApis {
 
 					var directory = new DirectoryInfo(subPath);
 					var files = directory.GetFiles()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = a.Length })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace("\\", "/").Replace(rootPath, ""), Size = a.Length })
 						.ToArray();
 					var folders = directory.GetDirectories()
-						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace(rootPath, ""), Size = files.Any() ? files.Sum(b => b.Size) : 0 })
+						.Select(a => new FolderItemModel { Name = a.Name, Id = a.FullName.Replace("\\", "/").Replace(rootPath, ""), Size = files.Any() ? files.Sum(b => b.Size) : 0 })
 						.ToArray();
 					return Results.Json(new FolderItemsModel { Files = files, Folders = folders }, AppJsonSerializerContext.Default);
 				}
