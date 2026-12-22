@@ -50,7 +50,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, "apps", root.Id) + "/" : commonFolder + "/";
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, root.Id) + "/" : commonFolder + "/";
 
 				//get root common folder
 				if (string.IsNullOrEmpty(id)) {
