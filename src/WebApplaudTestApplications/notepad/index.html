@@ -248,6 +248,10 @@
 			<select v-model="currenRoot" class="select">
 				<option v-for="(root, index) in roots" :key="index" :value="root">{{ root.name }}</option>
 			</select>
+			<div v-if="currentFolder" class="flex-row gap-4" @click="selectFolder(parentFolder)">
+				<img width="20" height="20" src="icons/folder.svg" />
+				<div>..</div>
+			</div>
 			<div class="flex-row gap-4" v-for="(folder, index) in folders" @click="selectFolder(folder.id)">
 				<img width="20" height="20" src="icons/folder.svg" />
 				<div>{{ folder.name }}</div>
@@ -300,6 +304,7 @@
 			const files = ref([]);
 			const currenRoot = ref(null);
 			const parentFolder = ref(null);
+			const currentFolder = ref(null);
 
 			menus.value = [
 				{
@@ -370,10 +375,12 @@
 			}
 
 			async function selectFolder(id) {
-				const items = await webAppApi.getFolderItems(currenRoot.value.id);
+				const items = await webAppApi.getFolderItems(currenRoot.value.id, id);
 				folders.value = items.folders;
 				files.value = items.files;
-				parentFolder.value = await webAppApi.getParentFolder(id);
+				const parentFolderItem = await webAppApi.getParentFolder(currenRoot.value.id, id);
+				parentFolder.value = !parentFolderItem ? null : parentFolderItem.id;
+				currentFolder.value = id;
 			}
 
 			async function selectFile(id) {
@@ -392,6 +399,7 @@
 				files,
 				currenRoot,
 				parentFolder,
+				currentFolder,
 				toggleMenu,
 				menuCommand,
 				selectFolder,
