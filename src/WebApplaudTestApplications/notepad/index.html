@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Notepad" />
+    <title>Test WebApps Application</title>
+    <script src="appapi.js"></script>
+	<script type="importmap">
+		{
+		  "imports": {
+			"vue": "./vue.js"
+		  }
+		}
+	</script>
+	<style>
+		body {
+			margin: 0;
+		}
+		.menu-container {
+			height: 30px;
+		}
+		.plaintextarea {
+			margin: 2px;
+			width: calc(100vw - 10px);
+			height: calc(100vh - 54px);
+		}
+		.flex-row {
+			display: flex;
+			flex-direction: row;
+		}
+		.flex-column {
+			display: flex;
+			flex-direction: column;
+		}
+		.flex-base-center {
+			align-items: center;
+		}
+		.flex-other-center {
+			justify-content: center;
+		}
+		.flex-both-center {
+			align-items: center;
+			justify-content: center;
+		}
+		.flex-1 {
+			flex: 1;
+		}
+		.gap-4 {
+			gap: 4px;
+		}
+
+		@font-face {
+			font-family: 'AlbertaFont';
+			src: url('fonts/AlbertSans-VariableFont_wght.ttf');
+		}
+
+		.menu-header {
+			font-family: 'AlbertaFont', Arial;
+			font-size: 14px;
+			user-select: none;
+			padding-left: 8px;
+			padding-right: 8px;
+			padding-top: 2px;
+			padding-bottom: 2px;			
+		}
+		.menu-header-active {
+			background-color: #3399FF;
+			color: white;
+		}
+
+		.menu-popup {
+			position: absolute;
+			top: 30px;
+			z-index: 5;
+			background-color: #F0F0F0;
+			border: 1px #bfbfbf solid;
+			font-family: 'AlbertaFont', Arial;
+			font-size: 14px;
+			color: black;
+
+			> div {
+				margin: 1px;
+				padding-left: 20px;
+				padding-right: 10px;
+				&:not(.inactive):hover {
+					background-color: #3399FF;
+					color: white;
+				}
+			}
+
+			.inactive {
+				color: gray;
+			}
+		}
+
+		.filesystem-modal {
+			padding: 0;
+			border: none;
+			margin: auto;
+			width: min(480px, calc(100vw - 32px));
+			border-radius: 8px;
+			box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+			background: #ffffff;
+			color: #1f2937;
+			font-family: 'AlbertaFont', Arial;
+			opacity: 0;
+			transform: translateY(12px) scale(0.97);
+			transition: opacity 0.2s ease, transform 0.2s ease;
+			&::backdrop {
+				background: rgba(15, 23, 42, 0.55);
+				backdrop-filter: blur(3px);
+			}
+
+			.header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				padding: 16px 20px;
+				border-bottom: 1px solid #e5e7eb;
+				background: #f8fafc;
+				border-radius: 8px 8px 0 0;
+			}
+
+			.header h2 {
+				font-size: 16px;
+				font-weight: 600;
+				margin: 0;
+				color: #0f172a;
+			}
+
+			.close-window {
+				border: none;
+				background: transparent;
+				font-size: 20px;
+				line-height: 1;
+				color: #6b7280;
+				cursor: pointer;
+				width: 28px;
+				height: 28px;
+				border-radius: 6px;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+
+				&:hover {
+					background: #e5e7eb;
+					color: #111827;
+				}
+			}
+
+			.modal-body {
+				padding: 20px;
+				font-size: 14px;
+				line-height: 1.6;
+				color: #374151;
+				max-height: 60vh;
+				overflow-y: auto;
+			}
+
+			.footer {
+				display: flex;
+				justify-content: flex-end;
+				gap: 10px;
+				padding: 14px 20px;
+				border-top: 1px solid #e5e7eb;
+				background: #f8fafc;
+				border-radius: 0 0 14px 14px;
+			}
+
+			.action-button {
+				padding: 8px 18px;
+				border-radius: 8px;
+				font-size: 14px;
+				font-weight: 600;
+				cursor: pointer;
+				border: 1px solid transparent;
+				font-family: inherit;
+			}
+			.action-button-cancel {
+				background: #ffffff;
+				border-color: #d1d5db;
+				color: #374151;
+			}
+			.action-button-cancel:hover {
+				background: #f3f4f6;
+			}
+			.action-button-ok {
+				background: #2563eb;
+				color: #ffffff;
+			}
+			.action-button-ok:hover {
+				background: #1e40af;
+			}
+			.select {
+				width: 100%;
+				padding: 9px 12px;
+				border: 1px solid #d1d5db;
+				border-radius: 8px;
+				font-size: 14px;
+				outline: none;
+				font-family: inherit;
+
+				&:focus {
+					border-color: #2563eb;
+					box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+				}
+			}
+		}
+		.filesystem-modal[open] {
+			opacity: 1;
+			transform: translateY(0) scale(1);
+		}
+	</style>
+</head>
+<body>
+<div id="app">
+	<div>
+		<div class="flex-row flex-base-center menu-container gap-4">
+			<div
+				class="menu-header"
+				:class="{'menu-header-active': menu.enable || menu.hovered}"
+				v-for="(menu, index) in menus"
+				@click="toggleMenu(menu)"
+				@pointerenter="menu.hovered = true"
+  				@pointerleave="menu.hovered = false">
+				{{ menu.title }}
+				<div v-if="menu.enable" class="menu-popup" :style="{'left': menu.offset}">
+					<div v-for="(option, index) in menu.options" :class="{'inactive': option.disabled}" @click="menuCommand(option.command)">
+						{{ option.title }}
+					</div>
+				</div>
+			</div>
+		</div>
+		<textarea ref="plaintextarea" name="plaintext" v-model="plainText" class="plaintextarea">
+		</textarea>
+	</div>
+	<dialog ref="openmodal" class="filesystem-modal">
+	    <header class="header">
+			<h2>Open file</h2>
+			<button class="close-window">
+				&times;
+			</button>
+		</header>
+
+		<div class="modal-body">
+			<select v-model="currenRoot" class="select">
+				<option v-for="(root, index) in roots" :key="index" :value="root">{{ root.name }}</option>
+			</select>
+			<div class="flex-row gap-4" v-for="(folder, index) in folders" @click="selectFolder(folder.id)">
+				<img width="20" height="20" src="icons/folder.svg" />
+				<div>{{ folder.name }}</div>
+			</div>
+			<div class="flex-row gap-4" v-for="(file, index) in files" @click="selectFile(file.id)">
+				<img width="20" height="20" src="icons/file.svg" />
+				<div>{{ file.name }}</div>
+			</div>
+		</div>
+
+		<footer class="footer">
+			<button class="action-button action-button-cancel">Cancel</button>
+			<button class="action-button action-button-ok">Open</button>
+		</footer>
+
+	</dialog>
+	<dialog ref="savemodal">
+		<form method="dialog">
+			<section>
+			<p>
+				<label for="favAnimal">Favorite animal:</label>
+				<select id="favAnimal">
+				<option></option>
+				<option>Brine shrimp</option>
+				<option>Red panda</option>
+				<option>Spider monkey</option>
+				</select>
+			</p>
+			</section>
+			<menu>
+			<button id="cancel" type="reset">Cancel</button>
+			<button type="submit">Confirm</button>
+			</menu>
+		</form>
+	</dialog>
+</div>
+<script type="module">
+	import { createApp, ref, useTemplateRef } from 'vue'
+	
+	const app = createApp({
+		setup() {
+			const plainText = ref('');
+			const menus = ref([]);
+			const plainTextAreaRef = useTemplateRef('plaintextarea');
+			const openModal = useTemplateRef('openmodal');
+			const saveModal = useTemplateRef('savemodal');
+
+			const roots = ref([]);
+			const folders = ref([]);
+			const files = ref([]);
+			const currenRoot = ref(null);
+			const parentFolder = ref(null);
+
+			menus.value = [
+				{
+					enable: false,
+					title: 'File',
+					offset: '2px',
+					options: [
+						createMenuOption('New', 'new'),
+						createMenuOption('Open...', 'open'),
+						createMenuOption('Save', 'save'),
+						createMenuOption('Save as...', 'saveas'),
+						createMenuOption('Print', 'print'),
+						createMenuOption('Exit', 'exit')
+					]
+				},
+				{
+					enable: false,
+					title: 'Edit',
+					offset: '30px',
+					options: [
+						createMenuOption('Replace...', 'replace'),
+						createMenuOption('Select All', 'selectall')
+					]
+				},
+			]
+
+			function createMenuOption(title, command, disabledOnStart) {
+				return { title, command: command, disabled: disabledOnStart ? true : false };
+			}
+
+			const commands = {
+				'new': function () {
+					plainText.value = '';
+				},
+				'open': function () {
+					openModal.value.showModal();
+				},
+				'selectall': function () {
+					plainTextAreaRef.value.select();
+				},
+				'exit': function () {
+					webAppApi.closeApp();
+				}
+			};
+
+			function menuCommand(command) {
+				const commandHandler = commands[command]; 
+				if (commandHandler) commandHandler();
+			}
+
+			function toggleMenu(menu) {
+				if (!menu.enable) {
+					const nowEnabled = menus.value.find(a => a.enable);
+					if (nowEnabled) nowEnabled.enable = false;
+					
+					menu.enable = true;
+				} else {
+					menu.enable = false;
+				}
+			}
+
+			async function loadRoots() {
+				roots.value = await webAppApi.getFolderRoots();
+				currenRoot.value = roots.value[0]; 
+				const items = await webAppApi.getFolderItems(currenRoot.value.id);
+				folders.value = items.folders;
+				files.value = items.files;
+			}
+
+			async function selectFolder(id) {
+				const items = await webAppApi.getFolderItems(currenRoot.value.id);
+				folders.value = items.folders;
+				files.value = items.files;
+				parentFolder.value = await webAppApi.getParentFolder(id);
+			}
+
+			async function selectFile(id) {
+
+			}
+
+			loadRoots();
+		
+			return {
+				plainText,
+				menus,
+				plainTextAreaRef,
+				openModal,
+				roots,
+				folders,
+				files,
+				currenRoot,
+				parentFolder,
+				toggleMenu,
+				menuCommand,
+				selectFolder,
+				selectFile
+			};
+		}
+	});
+
+	app.mount('#app');
+</script>
+</body>
+</html>
