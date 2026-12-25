@@ -201,11 +201,21 @@
 				font-size: 14px;
 				outline: none;
 				font-family: inherit;
+				margin-bottom: 8px;
 
 				&:focus {
 					border-color: #2563eb;
 					box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 				}
+			}
+			.hand-cursor {
+				cursor: pointer; 
+			}
+			.folder-items {
+				min-height: 200px;
+				height: 200px;
+				width: 100%;
+				overflow-y: auto;
 			}
 		}
 		.filesystem-modal[open] {
@@ -245,25 +255,29 @@
 		</header>
 
 		<div class="modal-body">
-			<select v-model="currenRoot" class="select">
+			<div style="text-wrap: nowrap;">From root: </div>
+			<select name="roots" v-model="currenRoot" class="select" @change="selectRoot(root)">
 				<option v-for="(root, index) in roots" :key="index" :value="root">{{ root.name }}</option>
 			</select>
-			<div v-if="currentFolder" class="flex-row gap-4" @click="selectFolder(parentFolder)">
-				<img width="20" height="20" src="icons/folder.svg" />
-				<div>..</div>
+			<div class="folder-items">
+				<div v-if="currentFolder" class="flex-row gap-4 hand-cursor" @click="selectFolder(parentFolder)">
+					<img width="20" height="20" src="icons/folder.svg" />
+					<div>..</div>
+				</div>
+				<div class="flex-row gap-4 hand-cursor" v-for="(folder, index) in folders" @click="selectFolder(folder.id)">
+					<img width="20" height="20" src="icons/folder.svg" />
+					<div>{{ folder.name }}</div>
+				</div>
+				<div class="flex-row gap-4 hand-cursor" v-for="(file, index) in files" @click="selectFile(file.id)">
+					<img width="20" height="20" src="icons/file.svg" />
+					<div>{{ file.name }}</div>
+				</div>
 			</div>
-			<div class="flex-row gap-4" v-for="(folder, index) in folders" @click="selectFolder(folder.id)">
-				<img width="20" height="20" src="icons/folder.svg" />
-				<div>{{ folder.name }}</div>
-			</div>
-			<div class="flex-row gap-4" v-for="(file, index) in files" @click="selectFile(file.id)">
-				<img width="20" height="20" src="icons/file.svg" />
-				<div>{{ file.name }}</div>
-			</div>
+			<div v-if="!folders.length && !files.length && !currentFolder">No folder and files</div>
 		</div>
 
 		<footer class="footer">
-			<button class="action-button action-button-cancel">Cancel</button>
+			<button class="action-button action-button-cancel" >Cancel</button>
 			<button class="action-button action-button-ok">Open</button>
 		</footer>
 
@@ -374,6 +388,14 @@
 				files.value = items.files;
 			}
 
+			async function selectRoot() {
+				const items = await webAppApi.getFolderItems(currenRoot.value.id, null);
+				folders.value = items.folders;
+				files.value = items.files;
+				parentFolder.value = null;
+				currentFolder.value = null;
+			}
+
 			async function selectFolder(id) {
 				const items = await webAppApi.getFolderItems(currenRoot.value.id, id);
 				folders.value = items.folders;
@@ -403,7 +425,8 @@
 				toggleMenu,
 				menuCommand,
 				selectFolder,
-				selectFile
+				selectFile,
+				selectRoot
 			};
 		}
 	});
