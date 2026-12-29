@@ -39,6 +39,15 @@
 		.flex-other-center {
 			justify-content: center;
 		}
+		.flex-base-end {
+			align-items: flex-end;
+		}
+		.flex-other-end {
+			justify-content: flex-end;
+		}
+		.flex-other-center {
+			justify-content: center;
+		}
 		.flex-both-center {
 			align-items: center;
 			justify-content: center;
@@ -197,8 +206,8 @@
 				background-color: #cccccc;
 				color: #666666;
 			}			
-			.select {
-				width: 100%;
+			.new-file-input {
+				width: 100px;
 				border: 1px solid #d1d5db;
 				border-radius: 4px;
 				font-size: 14px;
@@ -225,6 +234,27 @@
 				background-color: #2563eb;
 				border: 1px black dotted;
 				color: white;
+			}
+			.icon-button {
+				width: 30px;
+				height: 30px;
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+				justify-content: center;
+				border-radius: 4px;
+				cursor: pointer;
+
+				&:hover {
+					background-color: lightgray;
+				}
+
+				&:disabled {
+					cursor: not-allowed;
+				}
+				&:disabled:hover {
+					background-color: transparent;
+				}
 			}
 		}
 		.filesystem-modal[open] {
@@ -268,18 +298,57 @@
 
 		<div class="modal-body">
 			<div class="folder-items">
-				<div class="flex-row gap-4 hand-cursor" v-for="(currentItem, index) in currentItems" @click="selectItem(currentItem)">
-					<img v-if="currentItem.type !== 'file'" width="20" height="20" src="icons/folder.svg" />
-					<img v-if="currentItem.type === 'file'" width="20" height="20" src="icons/file.svg" />
-					<div>{{ currentItem.name }}</div>
+				<div class="flex-row gap-4 hand-cursor" v-for="(currentItem, index) in currentItems">
+					<img @click="selectItem(currentItem)" v-if="currentItem.type !== 'file'" width="20" height="20" src="icons/folder.svg" />
+					<img @click="selectItem(currentItem)" v-if="currentItem.type === 'file'" width="20" height="20" src="icons/file.svg" />
+					<div @click="selectItem(currentItem)">{{ currentItem.name }}</div>
 				</div>
 			</div>
 			<div v-if="!currentItems.length">No folder or files</div>
 		</div>
 
 		<footer class="footer">
-			<button class="action-button action-button-cancel" @click="closeModal()">Cancel</button>
-			<button class="action-button action-button-ok" :disabled="!selectedFile" @click="">Open</button>
+			<div class="flex-row flex-base-center gap-4">
+				<div
+					class="icon-button"
+					:disabled="!hasTop"
+					title="Return to the parent folder"
+					@click="backToTop()">
+					<svg width="22" height="22" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+						<g>
+							<g>
+								<rect :fill="hasTop ? '#2492ff' : '#b2b2b2'" height="512" rx="150" transform="matrix(-1 0 0 -1 512 512)" width="512"/>
+								<path d="m153.47 333.78 102.53-102.53 102.53 102.53c9.76 9.76 25.59 9.76 35.36 0 9.76-9.76 9.76-25.59 0-35.36l-120.21-120.21c-9.76-9.76-25.59-9.76-35.36 0l-120.21 120.21c-9.76 9.76-9.76 25.59 0 35.36 9.76 9.76 25.59 9.76 35.36 0z" fill="#fff"/>
+							</g>
+						</g>
+					</svg>
+				</div>
+				<div
+					class="icon-button"
+					:disabled="!((currenRoot || currentFolder) && newFileName)"
+					title="Create a new file"
+					@click="createNewFile()">
+					<svg width="22" height="22" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+						<g>
+							<g>
+								<rect :fill="(currenRoot || currentFolder) && newFileName ? '#2492ff' : '#b2b2b2'" height="512" rx="150" width="512"/>
+								<path d="m376 231h-95v-95c0-13.81-11.19-25-25-25-13.81 0-25 11.19-25 25v95h-95c-13.81 0-25 11.19-25 25 0 13.81 11.19 25 25 25h95v95c0 13.81 11.19 25 25 25 13.81 0 25-11.19 25-25v-95h95c13.81 0 25-11.19 25-25 0-13.81-11.19-25-25-25z" fill="#fff"/>
+							</g>
+						</g>
+					</svg>
+				</div>
+				<input
+					type="text"
+					v-model="newFileName"
+					class="new-file-input"
+					:disabled="!(currenRoot || currentFolder)"
+				/>
+			</div>
+			<div class="flex-1"></div>
+			<div class="flex-row flex-base-center flex-other-end gap-4">
+				<button class="action-button action-button-cancel" @click="closeModal()">Cancel</button>
+				<button class="action-button action-button-ok" :disabled="!selectedFile" @click="">Open</button>
+			</div>
 		</footer>
 
 	</dialog>
@@ -322,6 +391,8 @@
 			const parentFolder = ref(null);
 			const currentFolder = ref(null);
 			const selectedFile = ref(null);
+			const hasTop = ref(false);
+			const newFileName = ref('');
 
 			menus.value = [
 				{
@@ -386,21 +457,37 @@
 
 			async function loadRoots() {
 				roots.value = await webAppApi.getFolderRoots();
-				currenRoot.value = roots.value[0].id; 
 				mapRoots();
 			}
 
 			function mapRoots() {
 				currentItems.value = roots.value.map(a => { return { id: a.id, name: a.name, type: 'root' }; });
+				hasTop.value = false;
 			}
 
 			function mapItems(folders, files) {
-				let items = !currentFolder.value ? [{ id: currenRoot.value.id, name: '..', type: 'backtoroot' }] : [{ id: currentFolder.value, name: '..', type: 'backtofolder' }];
+				let items = !currentFolder.value ? [{ id: currenRoot.value, name: '..', type: 'backtoroot' }] : [{ id: currentFolder.value, name: '..', type: 'backtofolder' }];
 
 				items = items.concat(folders.map(a => { return { id: a.id, name: a.name, type: 'folder' }; }));
 				items = items.concat(files.map(a => { return { id: a.id, name: a.name, size: a.size, type: 'file' }; }));
 
 				currentItems.value = items;
+				hasTop.value = true;
+			}
+
+			function backToTop() {
+				const parentItem = currentItems.value.filter(a => a.type === 'backtoroot' || a.type === 'backtofolder');
+				if (!parentItem.length) return;
+
+				selectItem(parentItem[0]);
+			}
+
+			async function createNewFile() {
+				const file = await webAppApi.createFile(currenRoot.value, currentFolder.value, newFileName.value);
+				if (file)  {
+					const folderItems = await webAppApi.getFolderItems(currenRoot.value, currentFolder.value);
+					mapItems(folderItems.folders, folderItems.files);
+				}
 			}
 
 			async function selectItem(item) {
@@ -462,10 +549,14 @@
 				currentFolder,
 				selectedFile,
 				currentItems,
+				hasTop,
+				newFileName,
 				toggleMenu,
 				menuCommand,
 				closeModal,
-				selectItem
+				selectItem,
+				backToTop,
+				createNewFile
 			};
 		}
 	});

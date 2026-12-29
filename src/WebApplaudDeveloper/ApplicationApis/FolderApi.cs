@@ -107,6 +107,27 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				await File.WriteAllTextAsync(filePath, content, cancellationToken);
 				return Results.Content("true", contentType: "application/json");
 			});
+			app.MapPost($"createfile", async (
+				HttpContext httpContext,
+				[FromQuery] string appId,
+				[FromQuery] string rootId,
+				[FromQuery] string? id,
+				[FromBody] string name,
+				CancellationToken cancellationToken) => {
+				var root = GetFolderRoot(rootId, appId);
+				if (root is null) return Results.NotFound();
+
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, root.Id) + "/" : commonFolder + "/";
+
+				var filePath = id is not null ? Path.Combine(rootPath, id) : rootPath;
+				if (!Directory.Exists(filePath)) return Results.BadRequest();
+
+				var fullPath = Path.Combine(filePath, name);
+
+				await File.WriteAllTextAsync(fullPath, "", cancellationToken);
+
+				return Results.Json(new FolderItemModel { Name = name, Size = 0, Id = fullPath.Replace("\\", "/").Replace(rootPath, "") }, AppJsonSerializerContext.Default);
+			});
 
 			FolderRootShortModel? GetFolderRoot(string identifier, string appId) {
 				if (commonFolderModel.Id == identifier) return commonFolderModel;

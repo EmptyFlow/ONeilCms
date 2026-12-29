@@ -64,8 +64,13 @@
 		},
 		setBinaryFileContent: function (id, content) {
 		},
-		createFile(rootId, folderId, name) {
-
+		createFile: async function (rootId, id, name, appId) {
+			const response = await fetch(`/createfile?rootid=${rootId}&appid=${appId || appIdentifier}` + (!id ? '' : `&id=${id}`), {
+				method: 'POST',
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(name)
+			});
+			return await response.json();
 		},
 		//Share
 		runShareData: async function (shareType, content, attachmentFiles) {
