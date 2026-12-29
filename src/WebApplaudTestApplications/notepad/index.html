@@ -193,15 +193,18 @@
 			.action-button-ok:hover {
 				background: #1e40af;
 			}
+			.action-button-ok:disabled, .action-button-ok[disabled]{
+				background-color: #cccccc;
+				color: #666666;
+			}			
 			.select {
 				width: 100%;
-				padding: 9px 12px;
 				border: 1px solid #d1d5db;
-				border-radius: 8px;
+				border-radius: 4px;
 				font-size: 14px;
 				outline: none;
 				font-family: inherit;
-				margin-bottom: 8px;
+				padding: 6px 4px;
 
 				&:focus {
 					border-color: #2563eb;
@@ -214,13 +217,22 @@
 			.folder-items {
 				min-height: 200px;
 				height: 200px;
+				max-height: 200px;
 				width: 100%;
 				overflow-y: auto;
+			}
+			.file-highlight {
+				background-color: #2563eb;
+				border: 1px black dotted;
+				color: white;
 			}
 		}
 		.filesystem-modal[open] {
 			opacity: 1;
 			transform: translateY(0) scale(1);
+		}
+		.filesystem-modal:focus {
+			outline: none;
 		}
 	</style>
 </head>
@@ -255,30 +267,19 @@
 		</header>
 
 		<div class="modal-body">
-			<div style="text-wrap: nowrap;">From root: </div>
-			<select name="roots" v-model="currenRoot" class="select" @change="selectRoot(root)">
-				<option v-for="(root, index) in roots" :key="index" :value="root">{{ root.name }}</option>
-			</select>
 			<div class="folder-items">
-				<div v-if="currentFolder" class="flex-row gap-4 hand-cursor" @click="selectFolder(parentFolder)">
-					<img width="20" height="20" src="icons/folder.svg" />
-					<div>..</div>
-				</div>
-				<div class="flex-row gap-4 hand-cursor" v-for="(folder, index) in folders" @click="selectFolder(folder.id)">
-					<img width="20" height="20" src="icons/folder.svg" />
-					<div>{{ folder.name }}</div>
-				</div>
-				<div class="flex-row gap-4 hand-cursor" v-for="(file, index) in files" @click="selectFile(file.id)">
-					<img width="20" height="20" src="icons/file.svg" />
-					<div>{{ file.name }}</div>
+				<div class="flex-row gap-4 hand-cursor" v-for="(currentItem, index) in currentItems" @click="selectItem(currentItem)">
+					<img v-if="currentItem.type !== 'file'" width="20" height="20" src="icons/folder.svg" />
+					<img v-if="currentItem.type === 'file'" width="20" height="20" src="icons/file.svg" />
+					<div>{{ currentItem.name }}</div>
 				</div>
 			</div>
-			<div v-if="!folders.length && !files.length && !currentFolder">No folder and files</div>
+			<div v-if="!currentItems.length">No folder or files</div>
 		</div>
 
 		<footer class="footer">
-			<button class="action-button action-button-cancel" >Cancel</button>
-			<button class="action-button action-button-ok">Open</button>
+			<button class="action-button action-button-cancel" @click="closeModal()">Cancel</button>
+			<button class="action-button action-button-ok" :disabled="!selectedFile" @click="">Open</button>
 		</footer>
 
 	</dialog>
@@ -316,9 +317,11 @@
 			const roots = ref([]);
 			const folders = ref([]);
 			const files = ref([]);
+			const currentItems = ref([]);
 			const currenRoot = ref(null);
 			const parentFolder = ref(null);
 			const currentFolder = ref(null);
+			const selectedFile = ref(null);
 
 			menus.value = [
 				{
@@ -354,6 +357,7 @@
 					plainText.value = '';
 				},
 				'open': function () {
+					selectedFile.value = null;
 					openModal.value.showModal();
 				},
 				'selectall': function () {
@@ -382,31 +386,65 @@
 
 			async function loadRoots() {
 				roots.value = await webAppApi.getFolderRoots();
-				currenRoot.value = roots.value[0]; 
-				const items = await webAppApi.getFolderItems(currenRoot.value.id);
-				folders.value = items.folders;
-				files.value = items.files;
+				currenRoot.value = roots.value[0].id; 
+				mapRoots();
 			}
 
-			async function selectRoot() {
-				const items = await webAppApi.getFolderItems(currenRoot.value.id, null);
-				folders.value = items.folders;
-				files.value = items.files;
-				parentFolder.value = null;
+			function mapRoots() {
+				currentItems.value = roots.value.map(a => { return { id: a.id, name: a.name, type: 'root' }; });
+			}
+
+			function mapItems(folders, files) {
+				let items = !currentFolder.value ? [{ id: currenRoot.value.id, name: '..', type: 'backtoroot' }] : [{ id: currentFolder.value, name: '..', type: 'backtofolder' }];
+
+				items = items.concat(folders.map(a => { return { id: a.id, name: a.name, type: 'folder' }; }));
+				items = items.concat(files.map(a => { return { id: a.id, name: a.name, size: a.size, type: 'file' }; }));
+
+				currentItems.value = items;
+			}
+
+			async function selectItem(item) {
+				selectedFile.value = null;
 				currentFolder.value = null;
+
+				switch (item.type) {
+					case 'root':
+						currenRoot.value = item.id;
+						const items = await webAppApi.getFolderItems(item.id, null);
+						mapItems(items.folders, items.files);
+						break;
+					case 'folder':
+						const folderItems = await webAppApi.getFolderItems(currenRoot.value, item.id);
+						const parentItem = await webAppApi.getParentFolder(currenRoot.value, item.id);
+
+						currentFolder.value = item.id;
+						parentFolder.value = !parentItem ? null : parentItem.id;
+
+						mapItems(folderItems.folders, folderItems.files);
+						break;
+					case 'file':
+						selectedFile.value = item;
+						break;
+					case 'backtoroot':
+						currenRoot.value = null;
+						currentFolder.value = null;
+						mapRoots();
+						break;
+					case 'backtofolder':
+						const parentItems = await webAppApi.getFolderItems(currenRoot.value, parentFolder.value);
+						const parentFolderItem = await webAppApi.getParentFolder(currenRoot.value, parentFolder.value);
+
+						currentFolder.value = parentFolder.value;
+						parentFolder.value = !parentFolderItem ? null : parentFolderItem.id;
+
+						mapItems(parentItems.folders, parentItems.files);
+						break;
+					default: break;
+				}
 			}
 
-			async function selectFolder(id) {
-				const items = await webAppApi.getFolderItems(currenRoot.value.id, id);
-				folders.value = items.folders;
-				files.value = items.files;
-				const parentFolderItem = await webAppApi.getParentFolder(currenRoot.value.id, id);
-				parentFolder.value = !parentFolderItem ? null : parentFolderItem.id;
-				currentFolder.value = id;
-			}
-
-			async function selectFile(id) {
-
+			function closeModal() {
+				openModal.value.close();
 			}
 
 			loadRoots();
@@ -422,11 +460,12 @@
 				currenRoot,
 				parentFolder,
 				currentFolder,
+				selectedFile,
+				currentItems,
 				toggleMenu,
 				menuCommand,
-				selectFolder,
-				selectFile,
-				selectRoot
+				closeModal,
+				selectItem
 			};
 		}
 	});
