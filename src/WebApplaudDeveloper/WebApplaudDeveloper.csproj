@@ -8,10 +8,6 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <None Remove="Files\webapps.js" />
-	</ItemGroup>
-
-	<ItemGroup>
 	  <EmbeddedResource Include="Files\webapps.js" />
 	</ItemGroup>
 

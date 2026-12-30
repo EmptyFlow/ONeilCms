@@ -346,8 +346,8 @@
 			</div>
 			<div class="flex-1"></div>
 			<div class="flex-row flex-base-center flex-other-end gap-4">
-				<button class="action-button action-button-cancel" @click="closeModal()">Cancel</button>
-				<button class="action-button action-button-ok" :disabled="!selectedFile" @click="">Open</button>
+				<button class="action-button action-button-cancel" @click="openModal.close()">Cancel</button>
+				<button class="action-button action-button-ok" :disabled="!selectedFile" @click="openFile()">Open</button>
 			</div>
 		</footer>
 
@@ -530,8 +530,16 @@
 				}
 			}
 
-			function closeModal() {
-				openModal.value.close();
+			async function openFile() {
+				const fileUrl = await webAppApi.getFileUrl(currenRoot.value, selectedFile.value.id);
+				try {
+					const response = await fetch(fileUrl);
+					const content = await response.text();
+					plainText.value = content;
+					openModal.value.close();
+				} catch(e) {
+					console.log(e);
+				}
 			}
 
 			loadRoots();
@@ -553,10 +561,10 @@
 				newFileName,
 				toggleMenu,
 				menuCommand,
-				closeModal,
 				selectItem,
 				backToTop,
-				createNewFile
+				createNewFile,
+				openFile
 			};
 		}
 	});

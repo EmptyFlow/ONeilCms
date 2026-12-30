@@ -11,10 +11,18 @@
 				case 'share': return Promise.resolve(true);
 				case 'keyvalue': return Promise.resolve(true);
 				/*case 'webmail': return Promise.resolve(true);
-				case 'keyvaluedb': return Promise.resolve(true);
 				case 'room': return Promise.resolve(true);*/
 				case 'filesystem': return Promise.resolve(true);
 				default: return Promise.resolve(false);
+			}
+		},
+		getMachineInfo: function (detail) {
+			switch (api) {
+				case 'cpu': return Promise.resolve('');
+				case 'memory': return Promise.resolve('');
+				case 'bitness': return Promise.resolve('');
+				case 'os': return Promise.resolve('');
+				default: return Promise.resolve('');
 			}
 		},
 		isSupportFeatures: function (feature) {
@@ -52,8 +60,8 @@
 			const response = await fetch(`/getparentfolder?rootid=${rootId}&appid=${appId || appIdentifier}&id=${id}`);
 			return await response.json();
 		},
-		getFileUrl: function (rootId, id) {
-			return Promise.resolve(`/file?rootid=${rootId}&id=${id}`);
+		getFileUrl: function (rootId, id, appId) {
+			return Promise.resolve(`/file?rootid=${rootId}&id=${id}&appid=${appId || appIdentifier}`);
 		},
 		setTextFileContent: async function (rootid, id, content) {
 			const response = await fetch(`/settextcontext?rootid=${rootid}&id=${id}`, {

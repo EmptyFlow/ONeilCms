@@ -84,7 +84,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = Path.Combine(appsFolder, "apps", root.Id) + "/";
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, root.Id) + "/" : commonFolder + "/";
 
 				var filePath = Path.Combine(rootPath, id);
 				if (!File.Exists(filePath)) return Results.NotFound();
@@ -99,7 +99,7 @@ namespace WebApplaudDeveloper.ApplicationApis {
 				var root = GetFolderRoot(rootId, appId);
 				if (root is null) return Results.NotFound();
 
-				var rootPath = Path.Combine(appsFolder, "apps", root.Id) + "/";
+				var rootPath = root.IsAppFolder() ? Path.Combine(appsFolder, root.Id) + "/" : commonFolder + "/";
 
 				var filePath = Path.Combine(rootPath, id);
 				if (!File.Exists(filePath)) return Results.NotFound();
