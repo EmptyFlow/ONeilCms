@@ -256,6 +256,10 @@
 					background-color: transparent;
 				}
 			}
+			.highlight-file {
+				background-color: #2563eb;
+				color: white;
+			}
 		}
 		.filesystem-modal[open] {
 			opacity: 1;
@@ -301,7 +305,7 @@
 				<div class="flex-row gap-4 hand-cursor" v-for="(currentItem, index) in currentItems">
 					<img @click="selectItem(currentItem)" v-if="currentItem.type !== 'file'" width="20" height="20" src="icons/folder.svg" />
 					<img @click="selectItem(currentItem)" v-if="currentItem.type === 'file'" width="20" height="20" src="icons/file.svg" />
-					<div @click="selectItem(currentItem)">{{ currentItem.name }}</div>
+					<div @click="selectItem(currentItem)" :class="{'highlight-file': selectedFile === currentItem}">{{ currentItem.name }}</div>
 				</div>
 			</div>
 			<div v-if="!currentItems.length">No folder or files</div>
@@ -402,7 +406,7 @@
 					options: [
 						createMenuOption('New', 'new'),
 						createMenuOption('Open...', 'open'),
-						createMenuOption('Save', 'save'),
+						createMenuOption('Save', 'save', true),
 						createMenuOption('Save as...', 'saveas'),
 						createMenuOption('Print', 'print'),
 						createMenuOption('Exit', 'exit')
@@ -423,12 +427,23 @@
 				return { title, command: command, disabled: disabledOnStart ? true : false };
 			}
 
+			function enableMenuOption(command, value) {
+				for (const menuSection of menus.value) {
+					const option = menuSection.options.find(b => b.command === command);
+					if (!option) continue;
+
+					option.disabled = value;
+					break;
+				}
+			}
+
 			const commands = {
 				'new': function () {
 					plainText.value = '';
 				},
 				'open': function () {
 					selectedFile.value = null;
+					enableMenuOption('save', false);
 					openModal.value.showModal();
 				},
 				'selectall': function () {
@@ -466,7 +481,7 @@
 			}
 
 			function mapItems(folders, files) {
-				let items = !currentFolder.value ? [{ id: currenRoot.value, name: '..', type: 'backtoroot' }] : [{ id: currentFolder.value, name: '..', type: 'backtofolder' }];
+				let items = !currentFolder.value ? [{ id: currenRoot.value, name: ' ..', type: 'backtoroot' }] : [{ id: currentFolder.value, name: ' ..', type: 'backtofolder' }];
 
 				items = items.concat(folders.map(a => { return { id: a.id, name: a.name, type: 'folder' }; }));
 				items = items.concat(files.map(a => { return { id: a.id, name: a.name, size: a.size, type: 'file' }; }));
@@ -492,6 +507,7 @@
 
 			async function selectItem(item) {
 				selectedFile.value = null;
+				enableMenuOption('save', false);
 				currentFolder.value = null;
 
 				switch (item.type) {
@@ -537,6 +553,7 @@
 					const content = await response.text();
 					plainText.value = content;
 					openModal.value.close();
+					enableMenuOption('save', false);
 				} catch(e) {
 					console.log(e);
 				}
