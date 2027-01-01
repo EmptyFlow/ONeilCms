@@ -289,7 +289,12 @@
 				</div>
 			</div>
 		</div>
-		<textarea ref="plaintextarea" name="plaintext" v-model="plainText" class="plaintextarea">
+		<textarea
+			ref="plaintextarea"
+			name="plaintext"
+			v-model="plainText"
+			class="plaintextarea"
+			@click="disableCurrentMenu()">
 		</textarea>
 	</div>
 	<dialog ref="openmodal" class="filesystem-modal">
@@ -446,6 +451,9 @@
 					enableMenuOption('save', false);
 					openModal.value.showModal();
 				},
+				'save': function () {
+					saveContentToFile(selectedFile.value.id);
+				},
 				'selectall': function () {
 					plainTextAreaRef.value.select();
 				},
@@ -459,10 +467,14 @@
 				if (commandHandler) commandHandler();
 			}
 
+			function disableCurrentMenu() {
+				const nowEnabled = menus.value.find(a => a.enable);
+				if (nowEnabled) nowEnabled.enable = false;
+			}
+
 			function toggleMenu(menu) {
 				if (!menu.enable) {
-					const nowEnabled = menus.value.find(a => a.enable);
-					if (nowEnabled) nowEnabled.enable = false;
+					disableCurrentMenu();
 					
 					menu.enable = true;
 				} else {
@@ -503,6 +515,10 @@
 					const folderItems = await webAppApi.getFolderItems(currenRoot.value, currentFolder.value);
 					mapItems(folderItems.folders, folderItems.files);
 				}
+			}
+
+			async function saveContentToFile(fileId) {
+				await webAppApi.setTextFileContent(currenRoot.value, fileId, plainText.value);
 			}
 
 			async function selectItem(item) {
@@ -581,7 +597,9 @@
 				selectItem,
 				backToTop,
 				createNewFile,
-				openFile
+				openFile,
+				saveContentToFile,
+				disableCurrentMenu
 			};
 		}
 	});

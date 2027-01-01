@@ -63,10 +63,11 @@
 		getFileUrl: function (rootId, id, appId) {
 			return Promise.resolve(`/file?rootid=${rootId}&id=${id}&appid=${appId || appIdentifier}`);
 		},
-		setTextFileContent: async function (rootid, id, content) {
-			const response = await fetch(`/settextcontext?rootid=${rootid}&id=${id}`, {
+		setTextFileContent: async function (rootid, id, content, appId) {
+			const response = await fetch(`/settextcontext?rootid=${rootid}&id=${id}&appid=${appId || appIdentifier}`, {
 				method: 'POST',
-				body: content
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(content)
 			});
 			return await response.json();
 		},
